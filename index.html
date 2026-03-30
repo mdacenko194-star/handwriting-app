@@ -1,0 +1,3027 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Имитатор почерка</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.2.67/build/pdf.min.js"></script>
+    <style>
+      :root{
+        --bg0:#070A12;
+        --bg1:#0B1530;
+        --card: rgba(255,255,255,.08);
+        --card2: rgba(255,255,255,.10);
+        --stroke: rgba(255,255,255,.14);
+        --text:#EAF0FF;
+        --muted: rgba(234,240,255,.72);
+        --accent:#7C5CFF;
+        --accent2:#2FE7B5;
+        /* rgb-triplet with commas so rgba(var(--accentRGB), alpha) is valid */
+        --accentRGB: 124, 92, 255;
+        --accent2RGB: 47, 231, 181;
+        --danger:#FF4D6D;
+        --shadow: 0 18px 50px rgba(0,0,0,.35);
+        --shadow2: 0 10px 28px rgba(0,0,0,.28);
+        --radius: 18px;
+        --radius2: 12px;
+      }
+
+      html[data-theme="aurora"]{
+        --bg0:#041217;
+        --bg1:#082B24;
+        --accent:#00D1B2;
+        --accent2:#7C5CFF;
+        --accentRGB: 0, 209, 178;
+        --accent2RGB: 124, 92, 255;
+        --stroke: rgba(210,255,246,.18);
+      }
+      html[data-theme="rose"]{
+        --bg0:#14060D;
+        --bg1:#2A0B1B;
+        --accent:#FF4D6D;
+        --accent2:#7C5CFF;
+        --accentRGB: 255, 77, 109;
+        --accent2RGB: 124, 92, 255;
+        --stroke: rgba(255,175,198,.18);
+      }
+      html[data-theme="ocean"]{
+        --bg0:#050B14;
+        --bg1:#071B35;
+        --accent:#2F7CFF;
+        --accent2:#2FE7B5;
+        --accentRGB: 47, 124, 255;
+        --accent2RGB: 47, 231, 181;
+        --stroke: rgba(195,220,255,.18);
+      }
+      html[data-theme="mono"]{
+        --bg0:#0B0D12;
+        --bg1:#111827;
+        --accent:#A3A7B7;
+        --accent2:#E5E7EB;
+        --accentRGB: 163, 167, 183;
+        --accent2RGB: 229, 231, 235;
+        --stroke: rgba(255,255,255,.14);
+      }
+
+      *{ box-sizing:border-box; }
+      html,body{ height:100%; }
+      body{
+        margin:0;
+        font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(1100px 550px at 20% -10%, rgba(var(--accentRGB),.55), transparent 55%),
+          radial-gradient(900px 520px at 90% 0%, rgba(var(--accent2RGB),.35), transparent 55%),
+          radial-gradient(900px 780px at 70% 110%, rgba(var(--accentRGB),.30), transparent 50%),
+          linear-gradient(180deg, var(--bg0), var(--bg1));
+        overflow-x:hidden;
+      }
+
+      .wrap{
+        width:min(1200px, calc(100% - 32px));
+        margin: 26px auto 40px;
+      }
+
+      header{
+        display:flex;
+        align-items:flex-start;
+        justify-content:space-between;
+        gap:16px;
+        margin-bottom: 16px;
+      }
+
+      .brand{
+        display:flex;
+        flex-direction:column;
+        gap:6px;
+      }
+
+      .title{
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: .2px;
+      }
+      .subtitle{
+        color: var(--muted);
+        font-size: 13.5px;
+        line-height:1.35;
+        max-width: 640px;
+      }
+
+      .pillRow{
+        display:flex;
+        gap:10px;
+        flex-wrap:wrap;
+        justify-content:flex-end;
+      }
+      .pill{
+        border:1px solid var(--stroke);
+        background: rgba(255,255,255,.06);
+        padding: 8px 10px;
+        border-radius: 999px;
+        color: rgba(234,240,255,.86);
+        font-size: 12.5px;
+        box-shadow: 0 8px 18px rgba(0,0,0,.18);
+        backdrop-filter: blur(10px);
+      }
+
+      .rightTop{
+        display:flex;
+        align-items:flex-start;
+        gap:12px;
+        justify-content:flex-end;
+      }
+
+      .burgerBtn{
+        width:42px;
+        height:42px;
+        border-radius:14px;
+        border:1px solid rgba(255,255,255,.16);
+        background: rgba(255,255,255,.06);
+        box-shadow: 0 14px 40px rgba(0,0,0,.18);
+        cursor:pointer;
+        display:grid;
+        place-items:center;
+        transition: transform .12s ease, background .12s ease, border-color .12s ease;
+      }
+      .burgerBtn:hover{
+        transform: translateY(-1px);
+        background: rgba(255,255,255,.09);
+        border-color: rgba(255,255,255,.24);
+      }
+      .burgerBtn:active{ transform: translateY(0px); }
+
+      .burgerBars{
+        width:18px;
+        height:14px;
+        position:relative;
+      }
+      .burgerBars span{
+        position:absolute;
+        left:0;
+        right:0;
+        height:2px;
+        border-radius:999px;
+        background: rgba(234,240,255,.92);
+      }
+      .burgerBars span:nth-child(1){ top:0; }
+      .burgerBars span:nth-child(2){ top:6px; opacity:.85; }
+      .burgerBars span:nth-child(3){ top:12px; opacity:.92; }
+
+      .drawerOverlay{
+        position:fixed;
+        inset:0;
+        z-index:20;
+        background: rgba(0,0,0,.35);
+        backdrop-filter: blur(6px);
+        opacity:0;
+        pointer-events:none;
+        transition: opacity .15s ease;
+      }
+      .drawerOverlay.open{
+        opacity:1;
+        pointer-events:auto;
+      }
+
+      body.drawerOpen{ overflow:hidden; }
+
+      .drawer{
+        position:fixed;
+        top:0;
+        right:0;
+        z-index:30;
+        width:min(380px, 92vw);
+        height:100vh;
+        background: linear-gradient(180deg, rgba(12,18,40,.98), rgba(7,10,18,.98));
+        border-left: 1px solid rgba(255,255,255,.14);
+        box-shadow: -30px 0 90px rgba(0,0,0,.45);
+        transform: translateX(105%);
+        transition: transform .18s ease;
+        padding: 14px 14px 18px;
+        overflow:auto;
+      }
+      .drawer.open{ transform: translateX(0); }
+
+      .drawerTop{
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:12px;
+        margin-bottom:12px;
+      }
+      .drawerTitle{
+        font-weight:900;
+        font-size:14px;
+        letter-spacing:.2px;
+      }
+      .drawerClose{
+        width:40px;
+        height:40px;
+        border-radius:14px;
+        border:1px solid rgba(255,255,255,.14);
+        background: rgba(255,255,255,.06);
+        cursor:pointer;
+        display:grid;
+        place-items:center;
+      }
+
+      .drawerSection{
+        border:1px solid rgba(255,255,255,.14);
+        background: rgba(0,0,0,.18);
+        border-radius: 16px;
+        padding: 12px;
+        margin-bottom:12px;
+      }
+      .drawerLabel{
+        color: var(--muted);
+        font-size:12.5px;
+        margin-bottom:10px;
+        font-weight:700;
+      }
+
+      .themeGrid{
+        display:grid;
+        grid-template-columns: repeat(2, minmax(0,1fr));
+        gap:10px;
+      }
+
+      .themeBtn{
+        width:100%;
+        border-radius: 16px;
+        border:1px solid rgba(255,255,255,.14);
+        background: rgba(255,255,255,.06);
+        padding: 10px;
+        cursor:pointer;
+        display:flex;
+        align-items:center;
+        gap:10px;
+        transition: transform .12s ease, border-color .12s ease, background .12s ease;
+        user-select:none;
+      }
+      .themeBtn:hover{
+        transform: translateY(-1px);
+        border-color: rgba(255,255,255,.22);
+        background: rgba(255,255,255,.09);
+      }
+      .themeBtn:active{ transform: translateY(0); }
+      .themeBtnActive{
+        border-color: rgba(var(--accentRGB), .65);
+        background: linear-gradient(180deg, rgba(var(--accentRGB), .20), rgba(var(--accentRGB), .10));
+      }
+      .themeDot{
+        width:14px;
+        height:14px;
+        border-radius:999px;
+        background: rgba(var(--btnAccentRGB, var(--accentRGB)), .95);
+        box-shadow: 0 10px 26px rgba(var(--btnAccentRGB, var(--accentRGB)), .25);
+        border:1px solid rgba(255,255,255,.18);
+        flex:0 0 auto;
+      }
+      .themeName{
+        font-weight:900;
+        font-size:13px;
+      }
+
+      .drawerWarning{
+        color: rgba(234,240,255,.92);
+        font-size:12.5px;
+        line-height:1.35;
+        font-weight:700;
+      }
+
+      .grid{
+        display:grid;
+        grid-template-columns: 430px 1fr;
+        gap: 16px;
+        align-items:start;
+      }
+
+      @media (max-width: 980px){
+        .grid{ grid-template-columns: 1fr; }
+        .pillRow{ justify-content:flex-start; }
+      }
+
+      .card{
+        border: 1px solid var(--stroke);
+        background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.06));
+        border-radius: var(--radius);
+        box-shadow: var(--shadow2);
+        overflow:hidden;
+      }
+
+      .cardHeader{
+        padding: 14px 16px 10px;
+        border-bottom: 1px solid rgba(255,255,255,.10);
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:12px;
+      }
+
+      .cardHeader .h{
+        font-weight: 700;
+        font-size: 14px;
+      }
+      .cardHeader .hint{
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+
+      .cardBody{
+        padding: 14px 16px 16px;
+      }
+
+      .section{
+        margin-bottom: 14px;
+      }
+
+      .labelRow{
+        display:flex;
+        justify-content:space-between;
+        gap:10px;
+        margin-bottom: 8px;
+      }
+
+      label{
+        font-size: 13px;
+        color: rgba(234,240,255,.9);
+        font-weight: 600;
+      }
+      .small{
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .drop{
+        border: 1px dashed rgba(234,240,255,.28);
+        background: rgba(0,0,0,.18);
+        border-radius: var(--radius2);
+        padding: 14px;
+        display:flex;
+        flex-direction:column;
+        gap: 10px;
+        min-height: 138px;
+      }
+
+      .dropTop{
+        display:flex;
+        gap:12px;
+        align-items:flex-start;
+      }
+      .icon{
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        display:grid;
+        place-items:center;
+        background: rgba(var(--accentRGB),.18);
+        border:1px solid rgba(var(--accentRGB),.35);
+        box-shadow: 0 10px 24px rgba(var(--accentRGB),.12);
+        flex: 0 0 auto;
+      }
+      .dropTitle{
+        font-weight: 700;
+        font-size: 13.5px;
+      }
+      .dropDesc{
+        color: var(--muted);
+        font-size: 12.5px;
+        line-height:1.4;
+      }
+
+      .fileRow{
+        display:flex;
+        gap:10px;
+        align-items:center;
+        justify-content:space-between;
+        flex-wrap:wrap;
+      }
+      .btn{
+        appearance:none;
+        border:1px solid rgba(255,255,255,.16);
+        background: rgba(255,255,255,.08);
+        color: var(--text);
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-weight: 700;
+        font-size: 13px;
+        cursor:pointer;
+        transition: transform .12s ease, background .12s ease, border-color .12s ease;
+        user-select:none;
+        display:inline-flex;
+        align-items:center;
+        gap:10px;
+      }
+      .btn:hover{
+        transform: translateY(-1px);
+        background: rgba(255,255,255,.11);
+        border-color: rgba(255,255,255,.25);
+      }
+      .btn:active{ transform: translateY(0px); }
+      .btnPrimary{
+        border-color: rgba(var(--accentRGB),.55);
+        background: linear-gradient(180deg, rgba(var(--accentRGB),.38), rgba(var(--accentRGB),.22));
+        box-shadow: 0 14px 40px rgba(var(--accentRGB),.14);
+      }
+      .btnPrimary:hover{
+        border-color: rgba(var(--accentRGB),.75);
+        background: linear-gradient(180deg, rgba(var(--accentRGB),.46), rgba(var(--accentRGB),.24));
+      }
+      .btnGreen{
+        border-color: rgba(var(--accent2RGB),.55);
+        background: linear-gradient(180deg, rgba(var(--accent2RGB),.32), rgba(var(--accent2RGB),.18));
+        box-shadow: 0 14px 40px rgba(var(--accent2RGB),.14);
+      }
+
+      .btnDanger{
+        border-color: rgba(255,77,109,.45);
+        background: linear-gradient(180deg, rgba(255,77,109,.25), rgba(255,77,109,.12));
+      }
+
+      input[type="file"]{ display:none; }
+
+      .previewRow{
+        display:grid;
+        grid-template-columns: 86px 1fr;
+        gap:12px;
+        align-items:center;
+      }
+      .preview{
+        width: 86px;
+        height: 86px;
+        border-radius: 14px;
+        border:1px solid rgba(255,255,255,.18);
+        background: rgba(0,0,0,.25);
+        display:grid;
+        place-items:center;
+        overflow:hidden;
+      }
+      .preview img{
+        width:100%;
+        height:100%;
+        object-fit:cover;
+        filter: contrast(1.05) saturate(.95);
+      }
+      textarea, input[type="text"]{
+        width:100%;
+        border-radius: 14px;
+        border:1px solid rgba(255,255,255,.16);
+        background: rgba(0,0,0,.20);
+        color: var(--text);
+        padding: 12px 12px;
+        outline:none;
+        font-size: 13.5px;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+      }
+      textarea{
+        min-height: 120px;
+        resize: vertical;
+        line-height: 1.4;
+      }
+
+      .templateGrid{
+        display:grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      .tpl{
+        border: 1px solid rgba(255,255,255,.16);
+        border-radius: 14px;
+        background: rgba(0,0,0,.16);
+        padding: 10px;
+        cursor:pointer;
+        transition: transform .12s ease, border-color .12s ease, background .12s ease;
+        user-select:none;
+        display:flex;
+        flex-direction:column;
+        gap:8px;
+        min-height: 110px;
+      }
+      .tpl:hover{
+        transform: translateY(-1px);
+        border-color: rgba(255,255,255,.26);
+        background: rgba(0,0,0,.22);
+      }
+      .tplSelected{
+        border-color: rgba(var(--accentRGB),.62);
+        background: rgba(var(--accentRGB),.16);
+        box-shadow: 0 18px 45px rgba(var(--accentRGB),.12);
+      }
+      .tplTop{
+        display:flex;
+        gap:10px;
+        align-items:center;
+      }
+      .tplDot{
+        width: 12px;
+        height: 12px;
+        border-radius: 999px;
+        background: rgba(234,240,255,.30);
+        border:1px solid rgba(255,255,255,.22);
+      }
+      .tplSelected .tplDot{
+        background: rgba(var(--accentRGB),.85);
+        border-color: rgba(var(--accentRGB),.85);
+      }
+      .tplName{
+        font-weight: 800;
+        font-size: 13px;
+      }
+      .tplSample{
+        width: 100%;
+        height: 52px;
+        border-radius: 12px;
+        border:1px solid rgba(255,255,255,.12);
+        background: rgba(255,255,255,.04);
+        display:grid;
+        place-items:center;
+        overflow:hidden;
+      }
+      .tplSample canvas{
+        width: 100%;
+        height: 100%;
+        opacity: .95;
+      }
+
+      .rowBtns{
+        display:flex;
+        gap:10px;
+        flex-wrap:wrap;
+      }
+      .rowBtns .btn{
+        flex: 1 1 auto;
+        justify-content:center;
+      }
+
+      .status{
+        display:flex;
+        gap:10px;
+        align-items:flex-start;
+        border:1px solid rgba(255,255,255,.14);
+        background: rgba(0,0,0,.20);
+        padding: 10px 12px;
+        border-radius: 14px;
+      }
+      .status .k{
+        width: 34px;
+        height: 34px;
+        border-radius: 12px;
+        display:grid;
+        place-items:center;
+        border:1px solid rgba(255,255,255,.16);
+        background: rgba(255,255,255,.06);
+        flex: 0 0 auto;
+      }
+      .status .t{
+        display:flex;
+        flex-direction:column;
+        gap:2px;
+      }
+      .status .title2{
+        font-weight: 800;
+        font-size: 13px;
+      }
+      .status .msg{
+        color: var(--muted);
+        font-size: 12.5px;
+        line-height:1.35;
+      }
+
+      .right{
+        padding: 0;
+      }
+      .stage{
+        padding: 14px 16px 16px;
+        display:flex;
+        flex-direction:column;
+        gap: 12px;
+      }
+
+      .paperWrap{
+        display:flex;
+        align-items:flex-start;
+        justify-content:center;
+      }
+      .paper{
+        border-radius: 18px;
+        border:1px solid rgba(255,255,255,.18);
+        background: rgba(0,0,0,.22);
+        padding: 12px;
+        box-shadow: var(--shadow);
+        max-width: 100%;
+      }
+      canvas#outputCanvas{
+        width: 100%;
+        height: auto;
+        display:block;
+        border-radius: 12px;
+        background: #fff;
+      }
+
+      .footerNote{
+        color: rgba(234,240,255,.70);
+        font-size: 12.5px;
+        line-height:1.35;
+        padding: 0 4px;
+      }
+
+      .skeleton{
+        width: 100%;
+        aspect-ratio: 1240 / 1754;
+        border-radius: 12px;
+        background: linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.12), rgba(255,255,255,.06));
+        background-size: 220% 100%;
+        animation: shimmer 1.5s infinite linear;
+        border:1px dashed rgba(255,255,255,.18);
+      }
+      @keyframes shimmer{
+        0%{ background-position: 0% 0; }
+        100%{ background-position: 220% 0; }
+      }
+
+      .toast{
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        z-index: 10;
+        max-width: 420px;
+        background: rgba(0,0,0,.65);
+        border:1px solid rgba(255,255,255,.16);
+        color: rgba(234,240,255,.95);
+        padding: 12px 14px;
+        border-radius: 16px;
+        box-shadow: 0 20px 70px rgba(0,0,0,.45);
+        backdrop-filter: blur(10px);
+        display:none;
+      }
+      .toast.show{ display:block; }
+      .toast .tt{ font-weight: 900; font-size: 13px; margin-bottom: 4px; }
+      .toast .tm{ color: rgba(234,240,255,.80); font-size: 12.5px; line-height:1.35; }
+      .kbd{
+        border:1px solid rgba(255,255,255,.16);
+        background: rgba(255,255,255,.06);
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        color: rgba(234,240,255,.86);
+      }
+
+      .srOnly{
+        position:absolute;
+        width:1px;
+        height:1px;
+        padding:0;
+        margin:-1px;
+        overflow:hidden;
+        clip:rect(0,0,0,0);
+        white-space:nowrap;
+        border:0;
+      }
+
+      .analysisRow{
+        display:flex;
+        gap:10px;
+        flex-wrap:wrap;
+        margin-top:12px;
+      }
+      .analysisChip{
+        border:1px solid rgba(255,255,255,.14);
+        background: rgba(0,0,0,.18);
+        border-radius: 16px;
+        padding: 10px 12px;
+        min-width: 150px;
+      }
+      .analysisChip .lab{
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 800;
+        margin-bottom: 3px;
+      }
+      .analysisChip .val{
+        font-weight: 900;
+        font-size: 14px;
+      }
+
+      .range{
+        width:100%;
+        accent-color: rgba(var(--accentRGB), .95);
+      }
+
+      .colorRow{
+        display:flex;
+        gap:10px;
+        flex-wrap:wrap;
+        align-items:center;
+      }
+      .colorSwatch{
+        width:44px;
+        height:34px;
+        border-radius: 12px;
+        border:1px solid rgba(255,255,255,.16);
+        background: rgba(255,255,255,.06);
+        cursor:pointer;
+        position:relative;
+        padding:0;
+      }
+      .colorSwatch::after{
+        content:'';
+        position:absolute;
+        inset:8px;
+        border-radius: 10px;
+        background: var(--swColor);
+        box-shadow: 0 10px 26px rgba(0,0,0,.22);
+      }
+      .colorSwatchActive{
+        border-color: rgba(var(--accentRGB), .75);
+        box-shadow: 0 16px 46px rgba(var(--accentRGB), .14);
+      }
+      input[type="color"]{
+        width:48px;
+        height:38px;
+        border-radius: 14px;
+        border:1px solid rgba(255,255,255,.16);
+        background: rgba(255,255,255,.06);
+        padding: 6px;
+        cursor:pointer;
+      }
+
+      .segRow{
+        display:flex;
+        gap:10px;
+        flex-wrap:wrap;
+      }
+      .segBtn{
+        border:1px solid rgba(255,255,255,.14);
+        background: rgba(0,0,0,.18);
+        color: rgba(234,240,255,.92);
+        border-radius: 16px;
+        padding: 10px 12px;
+        cursor:pointer;
+        font-weight: 800;
+        font-size: 12.5px;
+        transition: transform .12s ease, border-color .12s ease, background .12s ease;
+        user-select:none;
+      }
+      .segBtn:hover{
+        transform: translateY(-1px);
+        border-color: rgba(255,255,255,.22);
+        background: rgba(0,0,0,.24);
+      }
+      .segBtnActive{
+        border-color: rgba(var(--accentRGB), .75);
+        background: linear-gradient(180deg, rgba(var(--accentRGB), .20), rgba(var(--accentRGB), .10));
+      }
+
+      .uploadRow{
+        display:flex;
+        gap:10px;
+        align-items:center;
+        flex-wrap:wrap;
+        margin-top: 12px;
+      }
+      .uploadRow .btn{
+        flex: 1 1 auto;
+        justify-content:center;
+        min-width: 200px;
+      }
+      .customClickHint{
+        width:100%;
+        color: rgba(234,240,255,.78);
+        font-size: 12.5px;
+        line-height:1.35;
+        border:1px solid rgba(255,255,255,.14);
+        background: rgba(0,0,0,.18);
+        border-radius: 16px;
+        padding: 10px 12px;
+        display:none;
+      }
+
+      canvas#outputCanvas.customClickable{
+        cursor: crosshair;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="brand">
+          <div class="title">Имитатор почерка</div>
+          <div class="subtitle">
+            Загрузите фото своего почерка, введите текст и выберите тип листа. Мы стилизуем текст под ваш образец и создадим результат, который можно скачать как изображение или PDF.
+          </div>
+        </div>
+        <div class="rightTop">
+          <div class="pillRow" aria-hidden="true">
+            <div class="pill">Локальная обработка в браузере</div>
+            <div class="pill">Поддержка шаблонов листа</div>
+            <div class="pill">Скачивание PNG/PDF</div>
+          </div>
+          <button class="burgerBtn" id="menuBtn" type="button" aria-label="Открыть меню" aria-controls="sideDrawer" aria-expanded="false">
+            <div class="burgerBars" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+          </button>
+        </div>
+      </header>
+
+      <div class="grid">
+        <section class="card">
+          <div class="cardHeader">
+            <div class="h">Входные данные</div>
+            <div class="hint">Нужны фото и текст</div>
+          </div>
+          <div class="cardBody">
+            <div class="section">
+              <div class="labelRow">
+                <label>Фото почерка</label>
+                <div class="small">желательно чётко, без фона</div>
+              </div>
+
+              <div class="drop" id="dropZone" tabindex="0" role="button" aria-label="Загрузить фото">
+                <div class="dropTop">
+                  <div class="icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="rgba(234,240,255,.92)" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M7 10l5-5 5 5" stroke="rgba(234,240,255,.92)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M12 5v14" stroke="rgba(234,240,255,.92)" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <div class="dropTitle">Перетащите файл или выберите</div>
+                    <div class="dropDesc">Подойдёт JPG/PNG. Чем контрастнее линии, тем лучше результат.</div>
+                  </div>
+                </div>
+
+                <div class="fileRow">
+                  <div class="btn btnPrimary" id="pickBtn" role="button">
+                    <span>Выбрать фото</span>
+                  </div>
+                  <div class="small" id="fileInfo">Файл не выбран</div>
+                </div>
+
+                <div class="previewRow" id="previewRow" style="display:none;">
+                  <div class="preview">
+                    <img id="previewImg" alt="Превью фото почерка" />
+                  </div>
+                  <div class="small" id="previewMeta">
+                    -
+                  </div>
+                </div>
+
+                <div class="analysisRow" id="analysisRow" style="display:none;">
+                  <div class="analysisChip">
+                    <div class="lab">Наклон</div>
+                    <div class="val" id="mSlant">—</div>
+                  </div>
+                  <div class="analysisChip">
+                    <div class="lab">Толщина</div>
+                    <div class="val" id="mThickness">—</div>
+                  </div>
+                  <div class="analysisChip">
+                    <div class="lab">Пробел между словами</div>
+                    <div class="val" id="mWordGap">—</div>
+                  </div>
+                </div>
+
+                <input id="fileInput" type="file" accept="image/*" />
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="labelRow">
+                <label for="textInput">Текст</label>
+                <div class="small"><span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> чтобы генерировать</div>
+              </div>
+              <textarea id="textInput" placeholder="Например: Привет! Это имитация почерка по вашему образцу."></textarea>
+            </div>
+
+            <div class="section">
+              <div class="labelRow">
+                <label>Виды тетрадей</label>
+                <div class="small">разметка под текст</div>
+              </div>
+
+              <div class="templateGrid" role="radiogroup" aria-label="Виды тетрадей">
+                <div class="tpl tplSelected" role="radio" aria-checked="true" tabindex="0" data-template="plain">
+                  <div class="tplTop">
+                    <div class="tplDot"></div>
+                    <div class="tplName">Без разметки</div>
+                  </div>
+                  <div class="tplSample" aria-hidden="true"><canvas data-preview="plain"></canvas></div>
+                </div>
+
+                <div class="tpl" role="radio" aria-checked="false" tabindex="0" data-template="lined">
+                  <div class="tplTop">
+                    <div class="tplDot"></div>
+                    <div class="tplName">Широкая линейка</div>
+                  </div>
+                  <div class="tplSample" aria-hidden="true"><canvas data-preview="lined"></canvas></div>
+                </div>
+
+                <div class="tpl" role="radio" aria-checked="false" tabindex="0" data-template="notebook">
+                  <div class="tplTop">
+                    <div class="tplDot"></div>
+                    <div class="tplName">Точки</div>
+                  </div>
+                  <div class="tplSample" aria-hidden="true"><canvas data-preview="notebook"></canvas></div>
+                </div>
+
+                <div class="tpl" role="radio" aria-checked="false" tabindex="0" data-template="cell">
+                  <div class="tplTop">
+                    <div class="tplDot"></div>
+                    <div class="tplName">Обычная клетка</div>
+                  </div>
+                  <div class="tplSample" aria-hidden="true"><canvas data-preview="cell"></canvas></div>
+                </div>
+
+                <div class="tpl" role="radio" aria-checked="false" tabindex="0" data-template="linedNarrow">
+                  <div class="tplTop">
+                    <div class="tplDot"></div>
+                    <div class="tplName">Узкая линейка</div>
+                  </div>
+                  <div class="tplSample" aria-hidden="true"><canvas data-preview="linedNarrow"></canvas></div>
+                </div>
+
+                <div class="tpl" role="radio" aria-checked="false" tabindex="0" data-template="diagonal">
+                  <div class="tplTop">
+                    <div class="tplDot"></div>
+                    <div class="tplName">Косая линейка</div>
+                  </div>
+                  <div class="tplSample" aria-hidden="true"><canvas data-preview="diagonal"></canvas></div>
+                </div>
+              </div>
+
+              <div class="uploadRow">
+                <button class="btn btnPrimary" id="uploadSheetBtn" type="button">Загрузить свой лист</button>
+                <div class="small" id="uploadSheetInfo" style="flex: 1 1 100%; min-width: 220px;">Лист не выбран</div>
+                <button class="btn" id="resetSheetBtn" type="button" disabled>По умолчанию</button>
+                <input id="sheetFileInput" type="file" accept="image/png,image/jpeg,application/pdf" />
+              </div>
+              <div class="customClickHint" id="customClickHint">
+                Кликните по листу в месте, откуда начинать писать (первой строкой).
+              </div>
+
+              <div class="section" style="margin-bottom: 14px;">
+                <div class="labelRow">
+                  <label for="letterSizeRange">Размер букв</label>
+                  <div class="small"><span class="kbd" id="letterSizeVal">Средний</span></div>
+                </div>
+                <input id="letterSizeRange" class="range" type="range" min="0" max="100" value="55" />
+              </div>
+
+              <div class="section" style="margin-bottom: 14px;">
+                <div class="labelRow">
+                  <label>Цвет ручки</label>
+                  <div class="small" id="penColorLabel">Синий</div>
+                </div>
+                <div class="colorRow" id="penColorRow" role="radiogroup" aria-label="Палитра цвета ручки">
+                  <button class="colorSwatch" type="button" data-pen="#2F7CFF" aria-label="Синий" style="--swColor:#2F7CFF;"></button>
+                  <button class="colorSwatch" type="button" data-pen="#0B0D12" aria-label="Чёрный" style="--swColor:#0B0D12;"></button>
+                  <button class="colorSwatch" type="button" data-pen="#FF4D6D" aria-label="Красный" style="--swColor:#FF4D6D;"></button>
+                  <button class="colorSwatch" type="button" data-pen="#2FE7B5" aria-label="Зелёный" style="--swColor:#2FE7B5;"></button>
+                  <input id="penColorPicker" type="color" value="#2F7CFF" aria-label="Любой цвет" />
+                </div>
+              </div>
+
+              <div class="section" style="margin-bottom: 14px;">
+                <div class="labelRow">
+                  <label for="lineThicknessRange">Толщина линии</label>
+                  <div class="small"><span class="kbd" id="lineThicknessVal">Норм</span></div>
+                </div>
+                <input id="lineThicknessRange" class="range" type="range" min="0" max="100" value="50" />
+              </div>
+
+              <div class="section" style="margin-bottom: 0;">
+                <div class="labelRow">
+                  <label>Фон рабочего стола</label>
+                  <div class="small">вокруг листа</div>
+                </div>
+                <div class="segRow" id="deskStyleRow" role="radiogroup" aria-label="Фон рабочего стола">
+                  <button class="segBtn segBtnActive" type="button" data-desk="pen" role="radio" aria-checked="true">Стол с ручкой</button>
+                  <button class="segBtn" type="button" data-desk="laptop" role="radio" aria-checked="false">Ноутбук и мышка</button>
+                  <button class="segBtn" type="button" data-desk="wood" role="radio" aria-checked="false">Просто дерево</button>
+                  <button class="segBtn" type="button" data-desk="marble" role="radio" aria-checked="false">Мрамор</button>
+                </div>
+                <div style="height:10px;"></div>
+                <div class="labelRow" style="margin-bottom:0;">
+                  <label>Тень под листом</label>
+                  <div class="small" id="shadowVal">Средняя</div>
+                </div>
+                <div class="segRow" id="shadowRow" role="radiogroup" aria-label="Сила тени под листом">
+                  <button class="segBtn" type="button" data-shadow="light" role="radio" aria-checked="false">Лёгкая</button>
+                  <button class="segBtn segBtnActive" type="button" data-shadow="medium" role="radio" aria-checked="true">Средняя</button>
+                  <button class="segBtn" type="button" data-shadow="strong" role="radio" aria-checked="false">Сильная</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="rowBtns">
+                <button class="btn btnPrimary" id="generateBtn" type="button">Сгенерировать</button>
+                <button class="btn btnGreen" id="downloadPngBtn" type="button" disabled>Скачать PNG</button>
+                <button class="btn" id="downloadPdfBtn" type="button" disabled>Скачать PDF</button>
+              </div>
+            </div>
+
+            <div class="status" id="statusBox">
+              <div class="k" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" stroke="rgba(234,240,255,.92)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div class="t">
+                <div class="title2" id="statusTitle">Готово к запуску</div>
+                <div class="msg" id="statusMsg">Загрузите фото, введите текст и нажмите «Сгенерировать».</div>
+              </div>
+            </div>
+
+            <div class="footerNote">
+              Текст стилизован под ваш образец и чуть “оживает” неровностями, чтобы выглядеть естественно.
+              Качество результата зависит от четкости линии на фото.
+            </div>
+          </div>
+        </section>
+
+        <section class="card right">
+          <div class="cardHeader">
+            <div class="h">Результат</div>
+            <div class="hint" id="resultHint">Пока нет генерации</div>
+          </div>
+          <div class="stage">
+            <div class="paperWrap">
+              <div class="paper" style="width:min(820px, 100%);">
+                <div id="skeleton" class="skeleton" aria-hidden="true"></div>
+                <canvas id="outputCanvas" width="1240" height="1754" style="display:none;"></canvas>
+              </div>
+            </div>
+            <div class="footerNote">
+              Совет: если результат “слишком ровный”, попробуйте загрузить фото, где линии имеют естественную толщину и небольшие неровности.
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="toast" id="toast">
+      <div class="tt" id="toastTitle">Сообщение</div>
+      <div class="tm" id="toastMsg">-</div>
+    </div>
+
+    <div class="drawerOverlay" id="drawerOverlay" aria-hidden="true"></div>
+    <aside class="drawer" id="sideDrawer" aria-hidden="true">
+      <div class="drawerTop">
+        <div class="drawerTitle">Темы и режим</div>
+        <button class="drawerClose" id="menuCloseBtn" type="button" aria-label="Закрыть меню">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" stroke="rgba(234,240,255,.92)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="drawerSection">
+        <div class="drawerLabel">Цветовые темы</div>
+        <div class="themeGrid" role="radiogroup" aria-label="Выбор цветовой темы" id="themeGrid">
+          <button class="themeBtn themeBtnActive" type="button" data-theme="midnight" role="radio" aria-checked="true" style="--btnAccentRGB: 124, 92, 255;">
+            <span class="themeDot" aria-hidden="true"></span>
+            <span class="themeName">Полночь</span>
+          </button>
+          <button class="themeBtn" type="button" data-theme="aurora" role="radio" aria-checked="false" style="--btnAccentRGB: 0, 209, 178;">
+            <span class="themeDot" aria-hidden="true"></span>
+            <span class="themeName">Аврора</span>
+          </button>
+          <button class="themeBtn" type="button" data-theme="rose" role="radio" aria-checked="false" style="--btnAccentRGB: 255, 77, 109;">
+            <span class="themeDot" aria-hidden="true"></span>
+            <span class="themeName">Роза</span>
+          </button>
+          <button class="themeBtn" type="button" data-theme="ocean" role="radio" aria-checked="false" style="--btnAccentRGB: 47, 124, 255;">
+            <span class="themeDot" aria-hidden="true"></span>
+            <span class="themeName">Океан</span>
+          </button>
+          <button class="themeBtn" type="button" data-theme="mono" role="radio" aria-checked="false" style="--btnAccentRGB: 163, 167, 183;">
+            <span class="themeDot" aria-hidden="true"></span>
+            <span class="themeName">Моно</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="drawerWarning">
+        ⚠️ Демо версия — почерк пока имитируется приблизительно. Полная версия с реальным ИИ в разработке
+      </div>
+    </aside>
+
+    <script>
+      // Gemini API key (demo placeholder). Важно: при клиентском вызове ключ виден в браузере.
+      // Для продакшена лучше проксировать запросы через свой backend.
+      const GEMINI_API_KEY = "ВСТАВЬ_КЛЮЧ_СЮДА";
+      const els = {
+        dropZone: document.getElementById('dropZone'),
+        pickBtn: document.getElementById('pickBtn'),
+        fileInput: document.getElementById('fileInput'),
+        fileInfo: document.getElementById('fileInfo'),
+        previewRow: document.getElementById('previewRow'),
+        previewImg: document.getElementById('previewImg'),
+        previewMeta: document.getElementById('previewMeta'),
+        analysisRow: document.getElementById('analysisRow'),
+        mSlant: document.getElementById('mSlant'),
+        mThickness: document.getElementById('mThickness'),
+        mWordGap: document.getElementById('mWordGap'),
+        uploadSheetBtn: document.getElementById('uploadSheetBtn'),
+        resetSheetBtn: document.getElementById('resetSheetBtn'),
+        uploadSheetInfo: document.getElementById('uploadSheetInfo'),
+        sheetFileInput: document.getElementById('sheetFileInput'),
+        customClickHint: document.getElementById('customClickHint'),
+
+        letterSizeRange: document.getElementById('letterSizeRange'),
+        letterSizeVal: document.getElementById('letterSizeVal'),
+        penColorLabel: document.getElementById('penColorLabel'),
+        penColorPicker: document.getElementById('penColorPicker'),
+        penColorRow: document.getElementById('penColorRow'),
+        lineThicknessRange: document.getElementById('lineThicknessRange'),
+        lineThicknessVal: document.getElementById('lineThicknessVal'),
+        deskStyleRow: document.getElementById('deskStyleRow'),
+        shadowRow: document.getElementById('shadowRow'),
+        shadowVal: document.getElementById('shadowVal'),
+
+        textInput: document.getElementById('textInput'),
+        tplCards: Array.from(document.querySelectorAll('.tpl')),
+        generateBtn: document.getElementById('generateBtn'),
+        downloadPngBtn: document.getElementById('downloadPngBtn'),
+        downloadPdfBtn: document.getElementById('downloadPdfBtn'),
+
+        statusTitle: document.getElementById('statusTitle'),
+        statusMsg: document.getElementById('statusMsg'),
+        resultHint: document.getElementById('resultHint'),
+
+        skeleton: document.getElementById('skeleton'),
+        outputCanvas: document.getElementById('outputCanvas'),
+
+        toast: document.getElementById('toast'),
+        toastTitle: document.getElementById('toastTitle'),
+        toastMsg: document.getElementById('toastMsg'),
+
+        menuBtn: document.getElementById('menuBtn'),
+        menuCloseBtn: document.getElementById('menuCloseBtn'),
+        drawerOverlay: document.getElementById('drawerOverlay'),
+        sideDrawer: document.getElementById('sideDrawer'),
+        themeGrid: document.getElementById('themeGrid'),
+      };
+
+      const OUTPUT_W = 1240;
+      const OUTPUT_H = 1754;
+
+      // Paper placement on the final "desk" canvas.
+      // All handwriting rendering happens on a full-size "paperCanvas" (OUTPUT_W x OUTPUT_H),
+      // then we scale+place it onto desk backgrounds.
+      const PAPER_SCALE = 0.84;
+      const PAPER_W = Math.round(OUTPUT_W * PAPER_SCALE);
+      const PAPER_H = Math.round(OUTPUT_H * PAPER_SCALE);
+      const PAPER_X = Math.round((OUTPUT_W - PAPER_W) / 2);
+      const PAPER_Y = 120;
+
+      let template = 'plain';
+      let sampleImageBitmap = null;
+      let sampleMeta = null;
+      let handMetrics = null; // { slantDeg, thicknessFactor, wordSpacingFactor }
+      let handwritingGeminiReqId = 0;
+      let letterSizeScale = 1.0; // user 0.75..1.25
+      let userThicknessFactor = 1.0; // user 0.85..1.35
+      let penColorRGB = [47, 124, 255]; // default: blue
+      let deskStyle = 'pen'; // pen | laptop | wood | marble
+      let shadowLevel = 'medium'; // light | medium | strong
+      let paperMode = 'template'; // 'template' | 'custom'
+      let customSheetCanvas = null; // OUTPUT_W x OUTPUT_H
+      let customSheetLines = null; // { lineStep, lineYs[] }
+      let customStart = null; // { x, y }
+      let lastGenerated = null; // { template, text, dataUrl }
+
+      function showToast(title, msg){
+        els.toastTitle.textContent = title;
+        els.toastMsg.textContent = msg;
+        els.toast.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => els.toast.classList.remove('show'), 3800);
+      }
+
+      function setStatus(title, msg){
+        els.statusTitle.textContent = title;
+        els.statusMsg.textContent = msg;
+      }
+
+      function setTemplate(next){
+        template = next;
+        els.tplCards.forEach(c => {
+          const active = c.dataset.template === next;
+          c.classList.toggle('tplSelected', active);
+          c.setAttribute('aria-checked', active ? 'true' : 'false');
+        });
+      }
+
+      function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+      function loadImageFromFile(file){
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            resolve(img);
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error('Не удалось загрузить изображение.'));
+          };
+          img.src = url;
+        });
+      }
+
+      async function handleFile(file){
+        if(!file) return;
+        if(!file.type.startsWith('image/')){
+          showToast('Ошибка', 'Выберите изображение (JPG/PNG).');
+          return;
+        }
+        setStatus('Загрузка образца…', 'Пожалуйста, подождите');
+        try{
+          const img = await loadImageFromFile(file);
+          sampleImageBitmap = null;
+          // Для скорости будем отрисовывать в canvas и работать с пикселями.
+          const tmp = document.createElement('canvas');
+          const ctx = tmp.getContext('2d', { willReadFrequently: true });
+          // Нормализуем размер образца, чтобы обработка была стабильной.
+          const maxSide = 850;
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          tmp.width = Math.max(1, Math.floor(img.width * scale));
+          tmp.height = Math.max(1, Math.floor(img.height * scale));
+          ctx.clearRect(0,0,tmp.width,tmp.height);
+          ctx.drawImage(img, 0, 0, tmp.width, tmp.height);
+          sampleImageBitmap = tmp;
+          sampleMeta = { name: file.name, w: img.width, h: img.height, type: file.type };
+
+          els.previewImg.src = tmp.toDataURL('image/png');
+          els.previewRow.style.display = 'grid';
+          els.previewMeta.textContent = `${file.name} • ${img.width}×${img.height}`;
+          els.fileInfo.textContent = `Выбран: ${file.name}`;
+
+          // Analyze handwriting parameters from the uploaded sample.
+          handwritingGeminiReqId++;
+          const reqId = handwritingGeminiReqId;
+          try{
+            els.analysisRow.style.display = 'flex';
+            const localMetrics = analyzeHandwriting(sampleImageBitmap);
+            handMetrics = localMetrics;
+            metricsToUI(localMetrics);
+
+            setStatus('Образец готов', 'Метрики извлечены. Введите текст и нажмите «Сгенерировать».');
+
+            // Gemini refinement (async): improves slant/thickness/spacing estimation.
+            (async () => {
+              const geminiMetrics = await geminiAnalyzeHandwriting(sampleImageBitmap);
+              if(reqId !== handwritingGeminiReqId) return;
+              if(!geminiMetrics) return;
+
+              const conf = clamp(Number(geminiMetrics.confidence ?? 0.5), 0, 1);
+              const merged = {
+                slantDeg: localMetrics.slantDeg * (1 - conf) + geminiMetrics.slantDeg * conf,
+                thicknessFactor: localMetrics.thicknessFactor * (1 - conf) + geminiMetrics.thicknessFactor * conf,
+                wordSpacingFactor: localMetrics.wordSpacingFactor * (1 - conf) + geminiMetrics.wordSpacingFactor * conf,
+              };
+              handMetrics = merged;
+              metricsToUI(merged);
+              setStatus('Анализ уточнён', `Gemini скорректировал метрики (уверенность: ${Math.round(conf * 100)}%).`);
+            })();
+          }catch(err){
+            console.error(err);
+            handMetrics = null;
+            els.analysisRow.style.display = 'none';
+            setStatus('Образец готов', 'Теперь введите текст и нажмите «Сгенерировать».');
+          }
+        }catch(err){
+          console.error(err);
+          setStatus('Ошибка', err?.message || 'Не удалось обработать изображение.');
+          showToast('Ошибка', err?.message || 'Не удалось обработать изображение.');
+        }
+      }
+
+      // Canvas background previews
+      function drawPreview(canvas, kind){
+        canvas.width = 240;
+        canvas.height = 120;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        ctx.fillStyle = 'rgba(255,255,255,.96)';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.fillStyle = 'rgba(0,0,0,.12)';
+        ctx.strokeStyle = 'rgba(0,0,0,.12)';
+        if(kind === 'plain' || kind === 'blank'){
+          ctx.strokeStyle = 'rgba(0,0,0,.06)';
+          ctx.beginPath();
+          ctx.moveTo(10, 35); ctx.lineTo(230, 35);
+          ctx.stroke();
+        }else if(kind === 'lined'){
+          const top = 18;
+          const step = 18;
+          ctx.lineWidth = 1;
+          // margin line
+          ctx.strokeStyle = 'rgba(170,40,70,.25)';
+          ctx.beginPath();
+          ctx.moveTo(50, top);
+          ctx.lineTo(50, canvas.height - 10);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(20,60,170,.20)';
+          for(let y=top; y<canvas.height-10; y+=step){
+            ctx.beginPath();
+            ctx.moveTo(10, y);
+            ctx.lineTo(canvas.width-10, y);
+            ctx.stroke();
+          }
+        }else if(kind === 'linedNarrow'){
+          const top = 18;
+          const step = 14;
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = 'rgba(170,40,70,.22)';
+          ctx.beginPath();
+          ctx.moveTo(48, top);
+          ctx.lineTo(48, canvas.height - 10);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(20,60,170,.18)';
+          for(let y=top; y<canvas.height-10; y+=step){
+            ctx.beginPath();
+            ctx.moveTo(10, y);
+            ctx.lineTo(canvas.width-10, y);
+            ctx.stroke();
+          }
+        }else if(kind === 'notebook' || kind === 'dots'){
+          const step = 16;
+          ctx.fillStyle = 'rgba(0,0,0,.12)';
+          for(let y=12; y<canvas.height-10; y+=step){
+            for(let x=12; x<canvas.width-10; x+=step){
+              ctx.beginPath();
+              ctx.arc(x, y, 1.3, 0, Math.PI*2);
+              ctx.fill();
+            }
+          }
+        }else if(kind === 'cell'){
+          const step = 16;
+          ctx.strokeStyle = 'rgba(0,0,0,.09)';
+          for(let x=10; x<canvas.width-10; x+=step){
+            ctx.beginPath();
+            ctx.moveTo(x, 10);
+            ctx.lineTo(x, canvas.height-10);
+            ctx.stroke();
+          }
+          for(let y=10; y<canvas.height-10; y+=step){
+            ctx.beginPath();
+            ctx.moveTo(10, y);
+            ctx.lineTo(canvas.width-10, y);
+            ctx.stroke();
+          }
+        }else if(kind === 'diagonal'){
+          const n = 10;
+          ctx.strokeStyle = 'rgba(20,60,170,.16)';
+          ctx.lineWidth = 1;
+          for(let i=-n; i<=n; i++){
+            ctx.beginPath();
+            ctx.moveTo(i*20, canvas.height);
+            ctx.lineTo(i*20 + 120, 0);
+            ctx.stroke();
+          }
+        }
+      }
+
+      function initTemplatePreviews(){
+        document.querySelectorAll('canvas[data-preview]').forEach(c => {
+          const kind = c.dataset.preview;
+          drawPreview(c, kind);
+        });
+      }
+
+      function drawPaperBackground(ctx, kind){
+        ctx.clearRect(0,0,OUTPUT_W, OUTPUT_H);
+
+        // Paper base
+        const base = ctx.createLinearGradient(0, 0, 0, OUTPUT_H);
+        base.addColorStop(0, '#fbfbff');
+        base.addColorStop(0.55, '#f5f7ff');
+        base.addColorStop(1, '#eef2ff');
+        ctx.fillStyle = base;
+        ctx.fillRect(0,0,OUTPUT_W, OUTPUT_H);
+
+        // Subtle vignette
+        const vig = ctx.createRadialGradient(OUTPUT_W*0.5, OUTPUT_H*0.25, 100, OUTPUT_W*0.5, OUTPUT_H*0.5, OUTPUT_W*0.8);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(15, 23, 42, 0.10)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0,0,OUTPUT_W, OUTPUT_H);
+
+        // Small noise overlay using a tiny noise tile
+        const tile = document.createElement('canvas');
+        tile.width = 200;
+        tile.height = 200;
+        const tctx = tile.getContext('2d');
+        const img = tctx.createImageData(tile.width, tile.height);
+        const d = img.data;
+        for(let i=0; i<d.length; i+=4){
+          const r = Math.random()*255;
+          const a = Math.random() < 0.14 ? 25 : 0;
+          d[i] = r; d[i+1] = r; d[i+2] = r; d[i+3] = a;
+        }
+        tctx.putImageData(img, 0, 0);
+        ctx.save();
+        ctx.globalAlpha = 0.25;
+        ctx.drawImage(tile, 0, 0, OUTPUT_W, OUTPUT_H);
+        ctx.restore();
+
+        // Draw template guides
+        if(kind === 'lined' || kind === 'diagonal'){
+          const leftMargin = 96;
+          const top = 110;
+          const step = 56;
+          const count = Math.ceil((OUTPUT_H - top - 110)/step);
+
+          // left red margin line
+          ctx.strokeStyle = 'rgba(180, 60, 80, 0.35)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(leftMargin, top - 30);
+          ctx.lineTo(leftMargin, OUTPUT_H - 70);
+          ctx.stroke();
+
+          if(kind === 'diagonal'){
+            // diagonal "oblique ruling"
+            ctx.strokeStyle = 'rgba(30, 80, 200, 0.12)';
+            ctx.lineWidth = 2;
+            const band = 30;
+            for(let x=-OUTPUT_H; x<OUTPUT_W+OUTPUT_H; x+=band){
+              ctx.beginPath();
+              ctx.moveTo(x, OUTPUT_H);
+              ctx.lineTo(x + OUTPUT_H*0.35, 0);
+              ctx.stroke();
+            }
+          }else{
+            // horizontal blue lines
+            ctx.strokeStyle = 'rgba(30, 80, 200, 0.18)';
+            ctx.lineWidth = 2;
+            for(let i=0;i<count;i++){
+              const y = top + i*step;
+              ctx.beginPath();
+              ctx.moveTo(70, y);
+              ctx.lineTo(OUTPUT_W - 70, y);
+              ctx.stroke();
+            }
+          }
+        }else if(kind === 'linedNarrow'){
+          const leftMargin = 96;
+          const top = 110;
+          const step = 44;
+          const count = Math.ceil((OUTPUT_H - top - 110)/step);
+
+          ctx.strokeStyle = 'rgba(180, 60, 80, 0.28)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(leftMargin, top - 30);
+          ctx.lineTo(leftMargin, OUTPUT_H - 70);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(30, 80, 200, 0.16)';
+          ctx.lineWidth = 2;
+          for(let i=0;i<count;i++){
+            const y = top + i*step;
+            ctx.beginPath();
+            ctx.moveTo(70, y);
+            ctx.lineTo(OUTPUT_W - 70, y);
+            ctx.stroke();
+          }
+        }else if(kind === 'notebook' || kind === 'dots'){
+          const step = 56; // big dots
+          ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+          ctx.lineWidth = 2;
+          const majorEvery = 5;
+
+          // grid of subtle lines
+          const top = 84;
+          const left = 64;
+          for(let x=left; x<OUTPUT_W-40; x+=step/1.25){
+            ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+            ctx.beginPath();
+            ctx.moveTo(x, top - 40);
+            ctx.lineTo(x, OUTPUT_H - 80);
+            ctx.stroke();
+          }
+          for(let y=top; y<OUTPUT_H-80; y+=step/1.25){
+            ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+            ctx.beginPath();
+            ctx.moveTo(40, y);
+            ctx.lineTo(OUTPUT_W - 40, y);
+            ctx.stroke();
+          }
+
+          // stronger dots intersections
+          ctx.fillStyle = 'rgba(0,0,0,0.12)';
+          for(let y=top; y<OUTPUT_H-80; y+=step/1.25){
+            for(let x=left; x<OUTPUT_W-40; x+=step/1.25){
+              const isMajor = (Math.round((x-left)/(step/1.25)) + Math.round((y-top)/(step/1.25))) % majorEvery === 0;
+              const r = isMajor ? 1.8 : 1.4;
+              ctx.beginPath();
+              ctx.arc(x, y, r, 0, Math.PI*2);
+              ctx.fill();
+            }
+          }
+        }else if(kind === 'cell'){
+          const step = 28;
+          ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+          ctx.lineWidth = 1;
+          const top = 70;
+          for(let x=40; x<OUTPUT_W-40; x+=step){
+            ctx.beginPath();
+            ctx.moveTo(x, top);
+            ctx.lineTo(x, OUTPUT_H-60);
+            ctx.stroke();
+          }
+          for(let y=top; y<OUTPUT_H-60; y+=step){
+            ctx.beginPath();
+            ctx.moveTo(40, y);
+            ctx.lineTo(OUTPUT_W-40, y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      function roundedRectPath(ctx, x, y, w, h, r){
+        const rr = Math.min(r, w/2, h/2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+
+      function drawDeskBackground(ctx, style){
+        // Base
+        if(style === 'wood'){
+          const g = ctx.createLinearGradient(0, 0, 0, OUTPUT_H);
+          g.addColorStop(0, '#C79B6D');
+          g.addColorStop(0.5, '#B9855B');
+          g.addColorStop(1, '#A66F45');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, OUTPUT_W, OUTPUT_H);
+          // Grain lines
+          ctx.save();
+          ctx.globalAlpha = 0.14;
+          ctx.strokeStyle = '#6A3B1A';
+          for(let y=0; y<OUTPUT_H; y+=14){
+            ctx.beginPath();
+            const a = (Math.sin(y*0.03) * 0.5 + 0.5) * 18;
+            ctx.moveTo(0, y + a*0.2);
+            ctx.quadraticCurveTo(OUTPUT_W*0.5, y - a, OUTPUT_W, y + a*0.15);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }else if(style === 'marble'){
+          const g = ctx.createLinearGradient(0, 0, OUTPUT_W, OUTPUT_H);
+          g.addColorStop(0, '#F6F7FB');
+          g.addColorStop(1, '#E7EAF3');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, OUTPUT_W, OUTPUT_H);
+          // Veins
+          ctx.save();
+          ctx.globalAlpha = 0.22;
+          ctx.strokeStyle = '#8A8FA0';
+          for(let i=0;i<28;i++){
+            ctx.beginPath();
+            const x0 = Math.random()*OUTPUT_W;
+            const y0 = Math.random()*OUTPUT_H;
+            const x1 = x0 + (Math.random()-0.5)*OUTPUT_W*0.35;
+            const y1 = y0 + (Math.random()-0.5)*OUTPUT_H*0.35;
+            const x2 = x1 + (Math.random()-0.5)*OUTPUT_W*0.35;
+            const y2 = y1 + (Math.random()-0.5)*OUTPUT_H*0.35;
+            ctx.moveTo(x0, y0);
+            ctx.quadraticCurveTo(x1, y1, x2, y2);
+            ctx.lineWidth = 1 + Math.random()*2;
+            ctx.stroke();
+          }
+          ctx.restore();
+          // Soft speckles
+          ctx.save();
+          ctx.globalAlpha = 0.08;
+          for(let i=0;i<5000;i++){
+            const x = Math.random()*OUTPUT_W;
+            const y = Math.random()*OUTPUT_H;
+            const a = Math.random()<0.8 ? 1 : 2;
+            ctx.fillStyle = Math.random()<0.5 ? '#AEB4C5' : '#D7DAE5';
+            ctx.fillRect(x, y, a*0.3, a*0.3);
+          }
+          ctx.restore();
+        }else if(style === 'laptop'){
+          // Desk
+          const g = ctx.createLinearGradient(0, 0, 0, OUTPUT_H);
+          g.addColorStop(0, '#C9CEDB');
+          g.addColorStop(1, '#B7BCCB');
+          ctx.fillStyle = g;
+          ctx.fillRect(0,0,OUTPUT_W,OUTPUT_H);
+          // Laptop
+          ctx.save();
+          ctx.globalAlpha = 0.95;
+          const lx = 760, ly = 1030, lw = 370, lh = 240;
+          ctx.fillStyle = '#1B233A';
+          roundedRectPath(ctx, lx, ly, lw, lh, 18);
+          ctx.fill();
+          ctx.fillStyle = '#0F1630';
+          roundedRectPath(ctx, lx+14, ly+14, lw-28, lh-80, 14);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,.16)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(lx+36, ly+120);
+          ctx.lineTo(lx+lw-36, ly+120);
+          ctx.stroke();
+          // Trackpad / base
+          ctx.fillStyle = '#2A3554';
+          roundedRectPath(ctx, lx+30, ly+170, lw-60, 62, 14);
+          ctx.fill();
+          ctx.restore();
+          // Mouse
+          ctx.save();
+          const mx = 540, my = 1080;
+          ctx.fillStyle = '#1F2A44';
+          roundedRectPath(ctx, mx, my, 170, 95, 26);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,.14)';
+          roundedRectPath(ctx, mx+24, my+22, 120, 55, 18);
+          ctx.fill();
+          ctx.restore();
+        }else{
+          // Pen desk
+          const g = ctx.createLinearGradient(0, 0, 0, OUTPUT_H);
+          g.addColorStop(0, '#E7E9F3');
+          g.addColorStop(1, '#D2D5E5');
+          ctx.fillStyle = g;
+          ctx.fillRect(0,0,OUTPUT_W,OUTPUT_H);
+          // subtle grid / paper vibe
+          ctx.save();
+          ctx.globalAlpha = 0.08;
+          ctx.strokeStyle = '#6B7280';
+          for(let x=0; x<OUTPUT_W; x+=64){
+            ctx.beginPath();
+            ctx.moveTo(x, 0); ctx.lineTo(x, OUTPUT_H);
+            ctx.stroke();
+          }
+          for(let y=0; y<OUTPUT_H; y+=64){
+            ctx.beginPath();
+            ctx.moveTo(0, y); ctx.lineTo(OUTPUT_W, y);
+            ctx.stroke();
+          }
+          ctx.restore();
+          // Pen
+          ctx.save();
+          ctx.translate(150, 1240);
+          ctx.rotate(-0.45);
+          ctx.fillStyle = '#6B5BFF';
+          roundedRectPath(ctx, 0, 0, 420, 44, 22);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,.18)';
+          roundedRectPath(ctx, 30, 8, 180, 10, 10);
+          ctx.fill();
+          // Tip
+          ctx.fillStyle = '#2B2D42';
+          ctx.beginPath();
+          ctx.moveTo(380, 0);
+          ctx.lineTo(450, 22);
+          ctx.lineTo(380, 44);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function compositePaperToDesk(outCtx, paperCanvas, opts = {}){
+        const style = opts.deskStyle || deskStyle;
+        const shadow = opts.shadowLevel || shadowLevel;
+
+        drawDeskBackground(outCtx, style);
+
+        // shadow configuration
+        const shadowCfg =
+          shadow === 'light' ? { blur: 22, alpha: 0.18, yOff: 10 } :
+          shadow === 'medium' ? { blur: 42, alpha: 0.26, yOff: 16 } :
+          { blur: 62, alpha: 0.36, yOff: 22 };
+
+        // Draw shadow plate (rounded rect) without clipping
+        outCtx.save();
+        outCtx.shadowColor = `rgba(0,0,0,${shadowCfg.alpha})`;
+        outCtx.shadowBlur = shadowCfg.blur;
+        outCtx.shadowOffsetX = 0;
+        outCtx.shadowOffsetY = shadowCfg.yOff;
+        outCtx.fillStyle = 'rgba(0,0,0,0.01)';
+        roundedRectPath(outCtx, PAPER_X, PAPER_Y, PAPER_W, PAPER_H, 18);
+        outCtx.fill();
+        outCtx.restore();
+
+        // Draw paper image with clipping
+        outCtx.save();
+        roundedRectPath(outCtx, PAPER_X, PAPER_Y, PAPER_W, PAPER_H, 18);
+        outCtx.clip();
+        outCtx.drawImage(paperCanvas, PAPER_X, PAPER_Y, PAPER_W, PAPER_H);
+        outCtx.restore();
+
+        // Paper outline
+        outCtx.save();
+        outCtx.strokeStyle = 'rgba(255,255,255,.22)';
+        outCtx.lineWidth = 2;
+        roundedRectPath(outCtx, PAPER_X, PAPER_Y, PAPER_W, PAPER_H, 18);
+        outCtx.stroke();
+        outCtx.restore();
+      }
+
+      function drawCustomStartMarkerOnDesk(outCtx){
+        if(!customStart) return;
+        const mx = PAPER_X + customStart.x * (PAPER_W / OUTPUT_W);
+        const my = PAPER_Y + customStart.y * (PAPER_H / OUTPUT_H);
+        outCtx.save();
+        outCtx.strokeStyle = getThemeAccentRGBA(0.95);
+        outCtx.lineWidth = 4;
+        outCtx.globalAlpha = 0.95;
+        outCtx.beginPath();
+        outCtx.moveTo(mx - 18, my);
+        outCtx.lineTo(mx + 18, my);
+        outCtx.moveTo(mx, my - 18);
+        outCtx.lineTo(mx, my + 18);
+        outCtx.stroke();
+        outCtx.fillStyle = getThemeAccentRGBA(0.95);
+        outCtx.globalAlpha = 0.9;
+        outCtx.beginPath();
+        outCtx.arc(mx, my, 6, 0, Math.PI*2);
+        outCtx.fill();
+        outCtx.restore();
+      }
+
+      // Process uploaded handwriting into an “ink texture” usable for pattern filling.
+      function buildInkPattern(sampleCanvas, penColor = [17, 17, 22]){
+        const sw = sampleCanvas.width;
+        const sh = sampleCanvas.height;
+        const work = document.createElement('canvas');
+        work.width = sw;
+        work.height = sh;
+        const wctx = work.getContext('2d', { willReadFrequently: true });
+        wctx.drawImage(sampleCanvas, 0, 0);
+        const img = wctx.getImageData(0,0,sw,sh);
+        const d = img.data;
+
+        // Convert to alpha mask using adaptive-ish threshold (based on sample stats).
+        let sum = 0;
+        for(let i=0;i<d.length;i+=4){
+          const r=d[i], g=d[i+1], b=d[i+2];
+          const lum = 0.2126*r + 0.7152*g + 0.0722*b;
+          sum += lum;
+        }
+        const avgLum = sum / (d.length/4);
+        // If background is bright, inks are darker -> threshold relative to average.
+        const threshold = clamp(avgLum * 0.72, 35, 175);
+
+        // Also estimate ink coverage to tune alpha.
+        let inkCount = 0;
+        for(let i=0;i<d.length;i+=4){
+          const r=d[i], g=d[i+1], b=d[i+2];
+          const lum = 0.2126*r + 0.7152*g + 0.0722*b;
+          const isInk = lum < threshold;
+          if(isInk) inkCount++;
+        }
+        const inkCoverage = inkCount / (d.length/4);
+
+        const [pr, pg, pb] = penColor;
+        for(let i=0;i<d.length;i+=4){
+          const r=d[i], g=d[i+1], b=d[i+2];
+          const lum = 0.2126*r + 0.7152*g + 0.0722*b;
+          const isInk = lum < threshold;
+          // Feather edges: closer to threshold -> less alpha
+          const dist = threshold - lum;
+          const feather = clamp(dist / 45, 0, 1); // 0..1
+          const alphaBase = isInk ? feather : 0;
+          // Scale alpha by observed coverage (avoid overly thick ink from dark photos).
+          const scale = clamp(0.85 + (0.18 - inkCoverage) * 1.7, 0.55, 1.2);
+          const alpha = Math.round(alphaBase * 255 * scale);
+          d[i] = pr; d[i+1] = pg; d[i+2] = pb; d[i+3] = alpha;
+        }
+        wctx.putImageData(img, 0,0);
+        return work;
+      }
+
+      function analyzeHandwriting(sampleCanvas){
+        if(!sampleCanvas) throw new Error('Нет образца');
+
+        const srcW = sampleCanvas.width;
+        const srcH = sampleCanvas.height;
+        const targetW = 360;
+        const targetH = Math.max(220, Math.round(srcH * targetW / srcW));
+
+        const c = document.createElement('canvas');
+        c.width = targetW;
+        c.height = targetH;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(sampleCanvas, 0, 0, c.width, c.height);
+
+        const img = ctx.getImageData(0, 0, c.width, c.height);
+        const d = img.data;
+
+        const w = c.width;
+        const h = c.height;
+        const lum = new Float32Array(w*h);
+
+        let sum = 0;
+        for(let i=0, p=0; i<d.length; i+=4, p++){
+          const r = d[i], g = d[i+1], b = d[i+2];
+          const l = 0.2126*r + 0.7152*g + 0.0722*b;
+          lum[p] = l;
+          sum += l;
+        }
+
+        const avgLum = sum / (w*h);
+        const threshold = clamp(avgLum * 0.72, 35, 175);
+
+        let inkCount = 0;
+        for(let p=0; p<lum.length; p++){
+          if(lum[p] < threshold) inkCount++;
+        }
+        const inkCoverage = inkCount / lum.length;
+
+        // 1) Slant estimation via Sobel gradient orientation histogram.
+        // We approximate stroke tilt by dominant “stroke angle” in a reasonable range.
+        const minTilt = -25;
+        const maxTilt = 25;
+        const bins = 101;
+        const hist = new Float32Array(bins);
+        const getLum = (x,y) => lum[y*w + x];
+
+        for(let y=1; y<h-1; y++){
+          for(let x=1; x<w-1; x++){
+            const p = y*w + x;
+            if(lum[p] >= threshold) continue;
+
+            const tl = getLum(x-1, y-1);
+            const tc = getLum(x,   y-1);
+            const tr = getLum(x+1, y-1);
+            const ml = getLum(x-1, y);
+            const mr = getLum(x+1, y);
+            const bl = getLum(x-1, y+1);
+            const bc = getLum(x,   y+1);
+            const br = getLum(x+1, y+1);
+
+            const gx = -tl - 2*ml - bl + tr + 2*mr + br;
+            const gy =  tl + 2*tc + tr - bl - 2*bc - br;
+
+            const mag = Math.hypot(gx, gy);
+            if(mag < 18) continue;
+
+            const gradAngle = Math.atan2(gy, gx); // radians
+            const strokeAngle = gradAngle + Math.PI/2;
+            const strokeDeg = strokeAngle * 180/Math.PI;
+
+            // Tilt relative to vertical (~90deg).
+            let tilt = strokeDeg - 90;
+            while(tilt < -90) tilt += 180;
+            while(tilt > 90) tilt -= 180;
+            if(tilt < minTilt || tilt > maxTilt) continue;
+
+            const bin = Math.round((tilt - minTilt) / (maxTilt - minTilt) * (bins - 1));
+            hist[bin] += mag;
+          }
+        }
+
+        let bestI = Math.floor(bins/2);
+        let bestV = -Infinity;
+        for(let i=0; i<bins; i++){
+          if(hist[i] > bestV){
+            bestV = hist[i];
+            bestI = i;
+          }
+        }
+        let slantDeg = minTilt + (bestI / (bins-1)) * (maxTilt - minTilt);
+        slantDeg = clamp(slantDeg, -25, 25);
+
+        // 2) Thickness estimation from ink coverage.
+        // Higher ink coverage often indicates thicker strokes.
+        let thicknessFactor = clamp(0.78 + inkCoverage * 2.8, 0.7, 1.6);
+
+        // 3) Word spacing estimation by deskew + horizontal projection gaps.
+        const rot = document.createElement('canvas');
+        rot.width = w;
+        rot.height = h;
+        const rctx = rot.getContext('2d', { willReadFrequently: true });
+        rctx.translate(w/2, h/2);
+        rctx.rotate(-slantDeg * Math.PI/180);
+        rctx.drawImage(c, -w/2, -h/2);
+
+        const img2 = rctx.getImageData(0, 0, w, h);
+        const d2 = img2.data;
+        const lum2 = new Float32Array(w*h);
+        let sum2 = 0;
+        for(let i=0, p=0; i<d2.length; i+=4, p++){
+          const r = d2[i], g = d2[i+1], b = d2[i+2];
+          const l = 0.2126*r + 0.7152*g + 0.0722*b;
+          lum2[p] = l;
+          sum2 += l;
+        }
+        const avg2 = sum2 / (w*h);
+        const threshold2 = clamp(avg2 * 0.72, 35, 175);
+
+        const bandY1 = Math.floor(h * 0.28);
+        const bandY2 = Math.floor(h * 0.78);
+        const bandH = Math.max(1, bandY2 - bandY1);
+
+        const colThr = bandH * clamp(0.03 + inkCoverage * 0.03, 0.02, 0.09);
+        const colInk = new Uint8Array(w);
+
+        for(let x=0; x<w; x++){
+          let count = 0;
+          for(let y=bandY1; y<bandY2; y++){
+            if(lum2[y*w + x] < threshold2) count++;
+          }
+          colInk[x] = count > colThr ? 1 : 0;
+        }
+
+        const segments = [];
+        let x = 0;
+        while(x < w){
+          const type = colInk[x] ? 'ink' : 'gap';
+          const start = x;
+          while(x < w && (colInk[x] ? 'ink' : 'gap') === type) x++;
+          const end = x;
+          segments.push({ type, start, end });
+        }
+
+        const groupWidths = segments.filter((s, i) => s.type === 'ink' && i>0 && i<segments.length-1).map(s => s.end - s.start);
+        const betweenGaps = [];
+        for(let i=1; i<segments.length-1; i++){
+          if(segments[i].type === 'gap' && segments[i-1].type === 'ink' && segments[i+1].type === 'ink'){
+            const gapW = segments[i].end - segments[i].start;
+            betweenGaps.push(gapW);
+          }
+        }
+
+        function median(arr){
+          if(!arr || arr.length === 0) return null;
+          const s = arr.slice().sort((a,b)=>a-b);
+          const m = Math.floor(s.length/2);
+          return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2;
+        }
+
+        const mGroup = median(groupWidths);
+        const mGap = median(betweenGaps);
+
+        let wordSpacingFactor = 1;
+        if(mGroup && mGap && mGroup > 0){
+          // Large gaps usually correspond to word breaks, smaller gaps to characters.
+          // Calibrate so that “typical” handwriting ends up near 1.0.
+          wordSpacingFactor = clamp(mGap / (mGroup * 1.35), 0.7, 2.2);
+        }
+
+        return { slantDeg, thicknessFactor, wordSpacingFactor };
+      }
+
+      function metricsToUI(metrics){
+        const sl = metrics?.slantDeg ?? 0;
+        const th = metrics?.thicknessFactor ?? 1;
+        const wg = metrics?.wordSpacingFactor ?? 1;
+        els.mSlant.textContent = `${sl >= 0 ? '+' : ''}${Number(sl).toFixed(1)}°`;
+        els.mThickness.textContent = `${Math.round(Number(th) * 100)}%`;
+        els.mWordGap.textContent = `x${Number(wg).toFixed(2)}`;
+      }
+
+      async function geminiAnalyzeHandwriting(sampleCanvas){
+        if(!GEMINI_API_KEY || GEMINI_API_KEY.includes('ВСТАВЬ_КЛЮЧ_СЮДА')){
+          return null;
+        }
+
+        const dataUrl = sampleCanvas.toDataURL('image/jpeg', 0.85);
+        const base64 = dataUrl.split(',')[1];
+        const mimeType = 'image/jpeg';
+
+        const prompt =
+          'Проанализируй фото рукописного почерка. ' +
+          'Оцени наклон штрихов (slantDeg), условную толщину линии (thicknessFactor) ' +
+          'и расстояние между словами (wordSpacingFactor). ' +
+          'Верни ТОЛЬКО валидный JSON без markdown-кода в формате: ' +
+          '{"slantDeg": number, "thicknessFactor": number, "wordSpacingFactor": number, "confidence": number, "notes": string}. ' +
+          'Ограничения: slantDeg в [-25..25] (положительное = наклон вправо), ' +
+          'thicknessFactor в [0.7..1.6], wordSpacingFactor в [0.7..2.2], confidence в [0..1].';
+
+        const url =
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+
+        const body = {
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType, data: base64 } }
+              ]
+            }
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            topP: 0.9,
+            maxOutputTokens: 256,
+            response_mime_type: 'application/json'
+          }
+        };
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000);
+        try{
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            signal: controller.signal,
+          });
+          const json = await res.json();
+
+          const textParts = json?.candidates?.[0]?.content?.parts
+            ?.map(p => p?.text)
+            ?.filter(Boolean) || [];
+          const text = textParts.join('') || '';
+          if(!text) return null;
+
+          let obj = null;
+          try{
+            obj = JSON.parse(text);
+          }catch(_){
+            const m = text.match(/\{[\s\S]*\}/);
+            if(m) obj = JSON.parse(m[0]);
+          }
+          if(!obj) return null;
+
+          return {
+            slantDeg: clamp(Number(obj.slantDeg), -25, 25),
+            thicknessFactor: clamp(Number(obj.thicknessFactor), 0.7, 1.6),
+            wordSpacingFactor: clamp(Number(obj.wordSpacingFactor), 0.7, 2.2),
+            confidence: clamp(Number(obj.confidence), 0, 1),
+            notes: String(obj.notes ?? ''),
+          };
+        }catch(err){
+          console.warn('Gemini analyze failed:', err);
+          return null;
+        }finally{
+          clearTimeout(timeout);
+        }
+      }
+
+      function drawCoverToCanvas(targetCtx, sourceCanvasOrImg, outW, outH){
+        const iw = sourceCanvasOrImg.width;
+        const ih = sourceCanvasOrImg.height;
+        const scale = Math.max(outW / iw, outH / ih);
+        const sw = iw * scale;
+        const sh = ih * scale;
+        const dx = (outW - sw) / 2;
+        const dy = (outH - sh) / 2;
+        targetCtx.drawImage(sourceCanvasOrImg, dx, dy, sw, sh);
+      }
+
+      function getThemeAccentRGBA(alpha = 0.95){
+        try{
+          const rgb = getComputedStyle(document.documentElement).getPropertyValue('--accentRGB').trim();
+          if(!rgb) return `rgba(124, 92, 255, ${alpha})`;
+          // rgb is "r, g, b"
+          return `rgba(${rgb}, ${alpha})`;
+        }catch(_){
+          return `rgba(124, 92, 255, ${alpha})`;
+        }
+      }
+
+      function analyzeSheetLines(sheetCanvas){
+        if(!sheetCanvas) return null;
+
+        const w = sheetCanvas.width;
+        const h = sheetCanvas.height;
+
+        const smallW = 320;
+        const smallH = Math.max(400, Math.round(h * smallW / w));
+
+        const c = document.createElement('canvas');
+        c.width = smallW;
+        c.height = smallH;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(sheetCanvas, 0, 0, c.width, c.height);
+
+        const img = ctx.getImageData(0, 0, c.width, c.height);
+        const d = img.data;
+        const lum = new Float32Array(c.width * c.height);
+        for(let i=0, p=0; i<d.length; i+=4, p++){
+          const r = d[i], g = d[i+1], b = d[i+2];
+          lum[p] = 0.2126*r + 0.7152*g + 0.0722*b;
+        }
+
+        // Horizontal change projection (good proxy for ruling lines).
+        const proj = new Float32Array(c.height);
+        for(let y=1; y<c.height-1; y++){
+          let s = 0;
+          for(let x=0; x<c.width; x++){
+            const a = lum[y*c.width + x];
+            const b = lum[(y+1)*c.width + x];
+            s += Math.abs(a - b);
+          }
+          proj[y] = s / c.width;
+        }
+
+        // Smooth projection a bit
+        const sm = new Float32Array(c.height);
+        const k = 5;
+        for(let y=0; y<c.height; y++){
+          let s = 0;
+          let cnt = 0;
+          for(let i=-k; i<=k; i++){
+            const yy = y + i;
+            if(yy < 0 || yy >= c.height) continue;
+            s += proj[yy];
+            cnt++;
+          }
+          sm[y] = s / cnt;
+        }
+
+        // Peak picking
+        let mean = 0;
+        for(let y=0; y<c.height; y++) mean += sm[y];
+        mean /= c.height;
+
+        let variance = 0;
+        for(let y=0; y<c.height; y++){
+          const dv = sm[y] - mean;
+          variance += dv*dv;
+        }
+        variance /= c.height;
+        const std = Math.sqrt(variance);
+
+        const thresh = mean + std * 0.65;
+        const minDist = Math.max(12, Math.floor(c.height * 0.02)); // in reduced space
+        const peaks = [];
+        let lastPeak = -1e9;
+        for(let y=2; y<c.height-2; y++){
+          if(sm[y] < thresh) continue;
+          if(sm[y] > sm[y-1] && sm[y] > sm[y+1]){
+            if(y - lastPeak >= minDist){
+              peaks.push(y);
+              lastPeak = y;
+            }
+          }
+        }
+
+        if(peaks.length < 4){
+          // Если линии не распознаны — используем поведение по умолчанию (шаг определяется шрифтом/шаблоном).
+          return { lineStep: null, lineYs: null };
+        }
+
+        // Estimate step from median peak differences.
+        const diffs = [];
+        for(let i=1; i<peaks.length; i++){
+          diffs.push(peaks[i] - peaks[i-1]);
+        }
+        diffs.sort((a,b)=>a-b);
+        const mid = Math.floor(diffs.length/2);
+        const stepSmall = diffs.length % 2 ? diffs[mid] : (diffs[mid-1]+diffs[mid])/2;
+        const yScale = h / c.height;
+
+        const lineYs = peaks.map(py => Math.round(py * yScale));
+        const lineStep = Math.max(18, Math.round(stepSmall * yScale));
+
+        return { lineStep, lineYs };
+      }
+
+      async function loadPdfFirstPageToCanvas(file){
+        if(!window['pdfjsLib']) throw new Error('pdf.js не загрузился');
+        if(window.pdfjsLib.GlobalWorkerOptions){
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.2.67/build/pdf.worker.min.js';
+        }
+
+        const buf = await file.arrayBuffer();
+        const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+        const page = await pdf.getPage(1);
+
+        // Render at a reasonable resolution (we'll later fit/crop to OUTPUT).
+        const viewport = page.getViewport({ scale: 2.0 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        return canvas;
+      }
+
+      function setCustomPaperUI({ enabled, infoText, showHint }){
+        els.uploadSheetInfo.textContent = infoText || 'Лист выбран';
+        els.customClickHint.style.display = showHint ? 'block' : 'none';
+        els.resetSheetBtn.disabled = !enabled;
+        els.uploadSheetBtn.disabled = enabled ? false : false;
+      }
+
+      function renderCustomSheetBackground(){
+        if(!customSheetCanvas) return;
+        const outCtx = els.outputCanvas.getContext('2d', { willReadFrequently: true });
+        outCtx.clearRect(0,0,OUTPUT_W, OUTPUT_H);
+        compositePaperToDesk(outCtx, customSheetCanvas);
+        drawCustomStartMarkerOnDesk(outCtx);
+      }
+
+      async function handleCustomSheetFile(file){
+        if(!file) return;
+
+        const name = file.name || 'Лист';
+        setStatus('Загрузка листа…', 'Подготавливаем фон и линии');
+        els.uploadSheetBtn.disabled = true;
+        try{
+          let sheetCanvas = null;
+          const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+          if(isPdf){
+            showToast('Загрузка', 'PDF рендерится (первая страница)');
+            const pdfPageCanvas = await loadPdfFirstPageToCanvas(file);
+            sheetCanvas = document.createElement('canvas');
+            sheetCanvas.width = OUTPUT_W;
+            sheetCanvas.height = OUTPUT_H;
+            const ctx = sheetCanvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0,0,OUTPUT_W, OUTPUT_H);
+            drawCoverToCanvas(ctx, pdfPageCanvas, OUTPUT_W, OUTPUT_H);
+          }else{
+            if(!file.type.startsWith('image/')){
+              throw new Error('Поддерживается JPG/PNG/PDF');
+            }
+            const img = await loadImageFromFile(file);
+            sheetCanvas = document.createElement('canvas');
+            sheetCanvas.width = OUTPUT_W;
+            sheetCanvas.height = OUTPUT_H;
+            const ctx = sheetCanvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0,0,OUTPUT_W, OUTPUT_H);
+            drawCoverToCanvas(ctx, img, OUTPUT_W, OUTPUT_H);
+          }
+
+          customSheetCanvas = sheetCanvas;
+          customSheetLines = analyzeSheetLines(customSheetCanvas);
+          // В режиме "свой лист" пользователь может кликнуть, но чтобы не было ситуации
+          // "текст не появился", задаём дефолтную позицию старта по первым найденным линиям.
+          if(customSheetLines?.lineYs && customSheetLines.lineYs.length){
+            customStart = { x: 115, y: customSheetLines.lineYs[0] };
+          }else{
+            customStart = { x: 115, y: Math.round(OUTPUT_H * 0.18) };
+          }
+          paperMode = 'custom';
+          els.resetSheetBtn.disabled = false;
+
+          // Show background and ask for click
+          els.outputCanvas.classList.add('customClickable');
+          els.customClickHint.style.display = 'block';
+          els.uploadSheetInfo.textContent = `${name} • фон готов`;
+          els.skeleton.style.display = 'none';
+          els.outputCanvas.style.display = 'block';
+
+          renderCustomSheetBackground();
+
+          setStatus('Лист загружен', 'По умолчанию старт выставлен. Можно кликнуть, чтобы уточнить.');
+          showToast('Готово', 'Старт задан. Кликните по листу, чтобы уточнить.');
+        }catch(err){
+          console.error(err);
+          paperMode = 'template';
+          customSheetCanvas = null;
+          customSheetLines = null;
+          customStart = null;
+          els.outputCanvas.classList.remove('customClickable');
+          els.customClickHint.style.display = 'none';
+          els.uploadSheetInfo.textContent = 'Лист не выбран';
+          els.resetSheetBtn.disabled = true;
+          setStatus('Ошибка', err?.message || 'Не удалось загрузить лист.');
+          showToast('Ошибка', err?.message || 'Не удалось загрузить лист.');
+        }finally{
+          els.uploadSheetBtn.disabled = false;
+        }
+      }
+
+      function resetCustomSheet(){
+        paperMode = 'template';
+        customSheetCanvas = null;
+        customSheetLines = null;
+        customStart = null;
+        els.outputCanvas.classList.remove('customClickable');
+        els.customClickHint.style.display = 'none';
+        els.uploadSheetInfo.textContent = 'Лист не выбран';
+        els.resetSheetBtn.disabled = true;
+
+        els.skeleton.style.display = 'block';
+        els.outputCanvas.style.display = 'none';
+        setStatus('По умолчанию', 'Выберите шаблон и сгенерируйте текст.');
+      }
+
+      function randSeeded(seed){
+        // Mulberry32
+        let t = seed >>> 0;
+        return function(){
+          t += 0x6D2B79F5;
+          let x = Math.imul(t ^ (t >>> 15), 1 | t);
+          x ^= x + Math.imul(x ^ (x >>> 7), 61 | x);
+          return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function breakLines(ctx, text, maxWidth, wordSpacingFactor = 1){
+        const paragraphs = text.replace(/\r\n/g,'\n').split('\n');
+        const lines = [];
+        const spaceW = ctx.measureText(' ').width * wordSpacingFactor;
+
+        for(const para of paragraphs){
+          const trimmed = para.trim();
+          if(trimmed.length === 0){
+            lines.push([]);
+            continue;
+          }
+
+          const words = trimmed.split(/\s+/).filter(Boolean);
+          if(words.length === 0){
+            lines.push([]);
+            continue;
+          }
+
+          let lineWords = [];
+          let lineWidth = 0;
+
+          const pushLine = () => {
+            if(lineWords.length){
+              lines.push(lineWords);
+              lineWords = [];
+              lineWidth = 0;
+            }
+          };
+
+          for(const wordRaw of words){
+            const word = wordRaw;
+            const wordW = ctx.measureText(word).width;
+
+            if(lineWords.length){
+              const candidate = lineWidth + spaceW + wordW;
+              if(candidate <= maxWidth){
+                lineWords.push(word);
+                lineWidth = candidate;
+                continue;
+              }
+              // Start new line
+              pushLine();
+            }
+
+            // line is empty now
+            if(wordW <= maxWidth){
+              lineWords = [word];
+              lineWidth = wordW;
+              continue;
+            }
+
+            // Hard-break too-long word into chunks that fit.
+            let chunk = '';
+            for(const ch of word){
+              const next = chunk + ch;
+              const nextW = ctx.measureText(next).width;
+              if(nextW <= maxWidth){
+                chunk = next;
+              }else{
+                if(chunk){
+                  lines.push([chunk]);
+                }
+                chunk = ch;
+              }
+            }
+            if(chunk){
+              lineWords = [chunk];
+              lineWidth = ctx.measureText(chunk).width;
+            }
+          }
+
+          pushLine();
+        }
+        return lines;
+      }
+
+      function chooseFontSizeAndLines(templateKind, ctx, text, pageMargin, metrics, fontSizeScale = 1.0){
+        const wordSpacingFactor = metrics?.wordSpacingFactor ?? 1;
+        const maxLinesPlain = 12;
+        const maxLinesLined = 12;
+        const maxLinesNotebook = 14;
+        const maxLinesNarrow = 16;
+        const maxLines =
+          (templateKind === 'lined' || templateKind === 'diagonal') ? maxLinesLined :
+          templateKind === 'linedNarrow' ? maxLinesNarrow :
+          (templateKind === 'notebook' || templateKind === 'dots') ? maxLinesNotebook :
+          maxLinesPlain;
+
+        const maxSize = 72;
+        const minSize = 24;
+        const startSize = clamp(Math.round(maxSize * fontSizeScale), minSize, maxSize);
+
+        for(let size=startSize; size>=minSize; size-=2){
+          // Canvas font
+          ctx.font = `700 ${size}px "Comic Sans MS","Segoe Print","Bradley Hand","Marker Felt","Apple Chancery","URW Chancery L",cursive`;
+          const maxWidth = OUTPUT_W - pageMargin*2;
+          const lines = breakLines(ctx, text, maxWidth, wordSpacingFactor);
+          // Allow a little vertical margin
+          if(lines.length <= maxLines){
+            return { size, lines };
+          }
+        }
+        // Fallback smallest
+        ctx.font = `700 ${minSize}px "Comic Sans MS","Segoe Print","Bradley Hand","Marker Felt","Apple Chancery","URW Chancery L",cursive`;
+        const maxWidth = OUTPUT_W - pageMargin*2;
+        const lines = breakLines(ctx, text, maxWidth, wordSpacingFactor);
+        return { size: minSize, lines };
+      }
+
+      function fillTextWithInkPattern({
+        outCtx,
+        inkPatternCanvas,
+        textLines,
+        fontSize,
+        templateKind,
+        seed,
+        metrics,
+        writingStart,
+        lineStepOverride,
+        lineYsSnap,
+      }){
+        const rng = randSeeded(seed);
+        const slantDeg = metrics?.slantDeg ?? 0;
+        const thicknessFactor = metrics?.thicknessFactor ?? 1;
+        const wordSpacingFactor = metrics?.wordSpacingFactor ?? 1;
+
+        const isRuled = templateKind === 'lined' || templateKind === 'linedNarrow' || templateKind === 'diagonal';
+        const marginX = isRuled ? 124 : 88;
+        const marginTop = isRuled ? 125 : 120;
+        const marginBottom = 110;
+
+        // Create offscreen text-filled canvas (then warp it onto paper).
+        const texCanvas = document.createElement('canvas');
+        texCanvas.width = OUTPUT_W;
+        texCanvas.height = OUTPUT_H;
+        const tctx = texCanvas.getContext('2d');
+        tctx.clearRect(0,0,texCanvas.width,texCanvas.height);
+
+        const penColor = 'rgba(16,16,24,1)';
+
+        // Pattern
+        const pattern = tctx.createPattern(inkPatternCanvas, 'repeat');
+        const font = `700 ${fontSize}px "Comic Sans MS","Segoe Print","Bradley Hand","Marker Felt","Apple Chancery","URW Chancery L",cursive`;
+
+        // Determine line Y spacing
+        let lineStep = Math.round(fontSize * 1.16);
+        if(templateKind === 'lined' || templateKind === 'diagonal') lineStep = 56;
+        if(templateKind === 'linedNarrow') lineStep = 44;
+        if(templateKind === 'notebook' || templateKind === 'dots') lineStep = 52;
+        if(lineStepOverride && Number.isFinite(lineStepOverride) && lineStepOverride > 0){
+          lineStep = lineStepOverride;
+        }
+
+        // Vertical positioning
+        let startY;
+        if(templateKind === 'lined' || templateKind === 'linedNarrow' || templateKind === 'diagonal'){
+          startY = marginTop;
+        }else{
+          const totalTextHeight = (textLines.length - 1) * lineStep;
+          const avail = OUTPUT_H - marginTop - marginBottom;
+          startY = marginTop + (avail - totalTextHeight) / 2;
+        }
+        if(writingStart){
+          startY = writingStart.y;
+        }
+
+        // Build text mask first; then source-in pattern fill.
+        // (We fill with white; later pattern takes over while preserving alpha.)
+        tctx.font = font;
+        tctx.textBaseline = 'alphabetic';
+        tctx.textAlign = 'left';
+
+        const maskCanvas = document.createElement('canvas');
+        maskCanvas.width = OUTPUT_W;
+        maskCanvas.height = OUTPUT_H;
+        const mctx = maskCanvas.getContext('2d');
+        mctx.clearRect(0,0,OUTPUT_W, OUTPUT_H);
+        mctx.font = font;
+        mctx.textBaseline = 'alphabetic';
+        mctx.textAlign = 'left';
+        mctx.fillStyle = 'rgba(255,255,255,1)';
+
+        // Add slight per-line x offsets to emulate natural writing.
+        const lineXJitter = (templateKind === 'lined' || templateKind === 'linedNarrow' || templateKind === 'diagonal') ? 10 : 14;
+        const leftBase = writingStart ? writingStart.x : marginX;
+        const spaceW = mctx.measureText(' ').width * wordSpacingFactor;
+        const maskPasses = clamp(Math.round(1 + (thicknessFactor - 1) * 1.6), 1, 3);
+        const maxMaskJ = clamp((thicknessFactor - 1) * 2.2, 0, 3);
+
+        const snapYs = Array.isArray(lineYsSnap) && lineYsSnap.length ? lineYsSnap : null;
+        function snapY(y){
+          if(!snapYs) return y;
+          let bestY = y;
+          let bestD = 1e9;
+          for(const yy of snapYs){
+            const dd = Math.abs(yy - y);
+            if(dd < bestD){
+              bestD = dd;
+              bestY = yy;
+            }
+          }
+          // Only snap if close enough; otherwise keep user's baseline.
+          return bestD <= (lineStepOverride ?? lineStep) * 0.55 ? bestY : y;
+        }
+
+        for(let li=0; li<textLines.length; li++){
+          const words = textLines[li] ?? [];
+          const yCandidate = startY + li*lineStep;
+          const y = snapY(yCandidate);
+          const jitter = (rng()-0.5) * lineXJitter;
+          const x0 = leftBase + jitter;
+
+          if(!words || words.length === 0){
+            continue;
+          }
+
+          const wordWidths = words.map(w => mctx.measureText(w).width);
+          const n = words.length;
+          const lineW = wordWidths.reduce((a,b) => a + b, 0) + spaceW * Math.max(0, n - 1);
+
+          // Optionally center lines on plain/notebook.
+          let drawX = x0;
+          if((templateKind === 'plain' || templateKind === 'notebook') && !writingStart){
+            const centerX = OUTPUT_W/2 - lineW/2;
+            const centerBlend = clamp(1 - Math.abs(jitter)/lineXJitter, 0.2, 1.0);
+            drawX = centerX * (1 - centerBlend) + x0 * centerBlend;
+          }
+
+          // Mask dilation for thicker strokes.
+          for(let pass=0; pass<maskPasses; pass++){
+            const ox = pass === 0 ? 0 : (rng()-0.5) * maxMaskJ;
+            const oy = pass === 0 ? 0 : (rng()-0.5) * (0.8 + (thicknessFactor-1)*0.25);
+            let xCursor = drawX + ox;
+            for(let wi=0; wi<n; wi++){
+              const word = words[wi] ?? '';
+              let wc = xCursor;
+              // Per-letter differences: tiny x/y drift + micro jitter makes the text feel "handwritten".
+              const charJ = (thicknessFactor - 1) * 0.6 + 1.0;
+              for(const ch of word){
+                const chW = mctx.measureText(ch).width;
+                const cDx = (rng()-0.5) * (0.9 * charJ);
+                const cDy = (rng()-0.5) * (0.7 * charJ);
+                const localAlpha = pass === 0 ? 1 : clamp(0.75 + (rng()-0.5)*0.2, 0.55, 0.95);
+                mctx.globalAlpha = localAlpha;
+                mctx.fillText(ch, wc + cDx, y + oy + cDy);
+                wc += chW;
+              }
+              mctx.globalAlpha = 1;
+              xCursor = wc + spaceW;
+            }
+          }
+        }
+
+        // Fill with ink pattern only where mask exists.
+        tctx.clearRect(0,0,OUTPUT_W, OUTPUT_H);
+        tctx.drawImage(maskCanvas, 0,0);
+        tctx.globalCompositeOperation = 'source-in';
+        tctx.fillStyle = pattern;
+
+        // Fill full canvas area with repeating pattern then clip by mask alpha.
+        // Use a slightly oversized rectangle to avoid edge artifacts on warping.
+        tctx.fillRect(-60, -60, OUTPUT_W+120, OUTPUT_H+120);
+        tctx.globalCompositeOperation = 'source-over';
+
+        // Add a couple of “ink passes” for thickness variation.
+        tctx.save();
+        tctx.globalAlpha = 0.95;
+        const thicknessPasses = thicknessFactor > 1.22 ? 3 : 2;
+        const alphaScale = clamp(1 / thicknessFactor, 0.65, 1.25);
+        for(let pass=0; pass<thicknessPasses; pass++){
+          const dx = (rng()-0.5) * ((pass===0 ? 4 : (pass===1 ? 8 : 12))) * thicknessFactor;
+          const dy = (rng()-0.5) * ((pass===0 ? 3 : (pass===1 ? 7 : 10))) * thicknessFactor;
+          const baseAlpha = pass===0 ? 0.62 : (pass===1 ? 0.26 : 0.16);
+          tctx.globalAlpha = baseAlpha * alphaScale;
+          tctx.drawImage(texCanvas, dx, dy);
+        }
+        tctx.restore();
+
+        // Warp: draw stripes with small x offsets depending on y (gives “handwritten” wobble).
+        const stripH = 7;
+        outCtx.save();
+        outCtx.globalCompositeOperation = 'multiply';
+        if(Math.abs(slantDeg) > 0.1){
+          const k = Math.tan(slantDeg * Math.PI/180);
+          const cx = OUTPUT_W / 2;
+          outCtx.translate(cx, 0);
+          outCtx.transform(1, 0, k, 1, 0, 0);
+          outCtx.translate(-cx, 0);
+        }
+        for(let y=0; y<OUTPUT_H; y+=stripH){
+          const phase = y/180;
+          const ampBase = (templateKind === 'lined' || templateKind === 'linedNarrow' || templateKind === 'diagonal') ? 7 : 11;
+          const amp = ampBase * (0.88 + (thicknessFactor - 1) * 0.35);
+          const wobble =
+            Math.sin(phase*1.7 + seed*0.001) * (amp*0.85) +
+            Math.sin(phase*0.55 + seed*0.003) * (amp*0.45) +
+            (rng()-0.5) * (amp*0.35);
+          const wobbleY = (rng()-0.5) * (0.85 + (thicknessFactor-1)*0.35);
+          outCtx.drawImage(texCanvas, 0, y, OUTPUT_W, stripH, wobble, y + wobbleY, OUTPUT_W, stripH);
+        }
+        outCtx.globalCompositeOperation = 'source-over';
+        outCtx.restore();
+
+        // Overlay soft darkening to better match ink
+        outCtx.save();
+        const overlayScale = clamp(1.05 - (thicknessFactor - 1) * 0.18, 0.82, 1.10);
+        const baseAlpha = (templateKind === 'plain' ? 0.75 : 0.68);
+        // For custom sheets we keep the original background colors.
+        const customDimming = writingStart ? 0.10 : 1;
+        outCtx.globalAlpha = baseAlpha * overlayScale * customDimming;
+        outCtx.fillStyle = 'rgba(0,0,0,0.06)';
+        outCtx.fillRect(0,0,OUTPUT_W,OUTPUT_H);
+        outCtx.restore();
+      }
+
+      function render(){
+        if(!sampleImageBitmap){
+          setStatus('Нужен образец', 'Загрузите фото своего почерка.');
+          showToast('Нужен образец', 'Загрузите фото своего почерка.');
+          return;
+        }
+        const text = els.textInput.value.trim();
+        if(!text){
+          setStatus('Нужен текст', 'Введите любой текст для генерации.');
+          showToast('Нужен текст', 'Введите любой текст для генерации.');
+          return;
+        }
+
+        setStatus('Генерация…', 'Создаём текст под ваш образец');
+        els.generateBtn.disabled = true;
+        els.downloadPngBtn.disabled = true;
+        els.downloadPdfBtn.disabled = true;
+        els.resultHint.textContent = 'Генерация…';
+
+        // Seed for stable-ish result
+        const seed = Math.floor(Math.random()*1e9);
+
+        try{
+          const output = els.outputCanvas;
+          const outCtx = output.getContext('2d', { willReadFrequently: true });
+
+          // Render paper + text to an offscreen canvas first.
+          const paperCanvas = document.createElement('canvas');
+          paperCanvas.width = OUTPUT_W;
+          paperCanvas.height = OUTPUT_H;
+          const paperCtx = paperCanvas.getContext('2d', { willReadFrequently: true });
+
+          // 1) background
+          if(paperMode === 'custom'){
+            if(!customSheetCanvas){
+              throw new Error('Сначала загрузите свой лист или используйте шаблон.');
+            }
+            if(!customStart){
+              setStatus('Выберите старт', 'Кликните на листе, откуда начинать писать.');
+              showToast('Выберите старт', 'Кликните на листе, откуда начинать писать.');
+              els.generateBtn.disabled = false;
+              return;
+            }
+            paperCtx.clearRect(0,0,OUTPUT_W, OUTPUT_H);
+            paperCtx.drawImage(customSheetCanvas, 0, 0);
+          }else{
+            drawPaperBackground(paperCtx, template);
+          }
+
+          // 2) build ink texture from sample image
+          const inkCanvas = buildInkPattern(sampleImageBitmap, penColorRGB);
+
+          // 3) compute text layout
+          const layoutCtx = document.createElement('canvas').getContext('2d');
+          const baseMetrics = handMetrics ?? { slantDeg: 0, thicknessFactor: 1, wordSpacingFactor: 1 };
+          const thicknessCombined = baseMetrics.thicknessFactor * userThicknessFactor;
+          const metrics = {
+            slantDeg: baseMetrics.slantDeg ?? 0,
+            thicknessFactor: clamp(thicknessCombined, 0.6, 2.0),
+            wordSpacingFactor: baseMetrics.wordSpacingFactor ?? 1,
+          };
+
+          let pageMargin = (template === 'lined' || template === 'linedNarrow' || template === 'diagonal') ? 120 : 88;
+          let writingStart = null;
+          let lineStepOverride = undefined;
+          let lineYsSnap = undefined;
+
+          if(paperMode === 'custom'){
+            writingStart = customStart;
+            const rightPad = 90;
+            const maxWidth = Math.max(220, Math.min(OUTPUT_W - 30, OUTPUT_W - writingStart.x - rightPad));
+            pageMargin = (OUTPUT_W - maxWidth) / 2;
+            lineStepOverride = customSheetLines?.lineStep;
+            lineYsSnap = customSheetLines?.lineYs;
+          }
+
+          // Keep text length sane for performance.
+          const normalizedText = text.length > 1200 ? text.slice(0, 1200) + '…' : text;
+
+          const { size: fontSize, lines } = chooseFontSizeAndLines(template, layoutCtx, normalizedText, pageMargin, metrics, letterSizeScale);
+          // Remove trailing empty lines to avoid too much whitespace.
+          while(lines.length && (!lines[lines.length-1] || lines[lines.length-1].length === 0)) lines.pop();
+
+          // 4) fill and warp with ink pattern
+          fillTextWithInkPattern({
+            outCtx: paperCtx,
+            inkPatternCanvas: inkCanvas,
+            textLines: lines,
+            fontSize,
+            templateKind: template,
+            seed,
+            metrics,
+            writingStart,
+            lineStepOverride,
+            lineYsSnap,
+          });
+
+          // 5) update UI
+          els.skeleton.style.display = 'none';
+          output.style.display = 'block';
+
+          // Composite onto desk background
+          outCtx.clearRect(0,0,OUTPUT_W, OUTPUT_H);
+          compositePaperToDesk(outCtx, paperCanvas, { deskStyle, shadowLevel });
+          if(paperMode === 'custom'){
+            drawCustomStartMarkerOnDesk(outCtx);
+          }
+          els.resultHint.textContent = 'Готово';
+
+          // store last generation
+          const dataUrl = output.toDataURL('image/png');
+          lastGenerated = { template, text: normalizedText, dataUrl };
+
+          els.downloadPngBtn.disabled = false;
+          els.downloadPdfBtn.disabled = false;
+          setStatus('Готово', 'Результат можно скачать как PNG или PDF.');
+        }catch(err){
+          console.error(err);
+          setStatus('Ошибка генерации', err?.message || 'Не удалось создать изображение. Попробуйте ещё раз.');
+          showToast('Ошибка генерации', err?.message || 'Не удалось создать изображение. Попробуйте ещё раз.');
+        }finally{
+          els.generateBtn.disabled = false;
+          if(!lastGenerated){
+            els.resultHint.textContent = 'Пока нет генерации';
+          }
+        }
+      }
+
+      function downloadPng(){
+        if(!lastGenerated) return;
+        const a = document.createElement('a');
+        a.href = lastGenerated.dataUrl;
+        a.download = 'handwriting.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      function downloadPdf(){
+        if(!lastGenerated) return;
+        const pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+
+        // Add the canvas image to fill A4.
+        pdf.addImage(lastGenerated.dataUrl, 'PNG', 0, 0, pageW, pageH, undefined, 'FAST');
+        pdf.save('handwriting.pdf');
+      }
+
+      function handleDrop(e){
+        e.preventDefault();
+        e.stopPropagation();
+        const file = e.dataTransfer?.files?.[0];
+        handleFile(file);
+      }
+
+      // Events
+      els.pickBtn.addEventListener('click', () => els.fileInput.click());
+      els.fileInput.addEventListener('change', (e) => handleFile(e.target.files?.[0]));
+
+      ['dragenter','dragover','dragleave','drop'].forEach(evt => {
+        els.dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if(evt === 'drop') return;
+          els.dropZone.style.borderColor = 'rgba(var(--accentRGB),.65)';
+        });
+      });
+      els.dropZone.addEventListener('dragover', () => {});
+      els.dropZone.addEventListener('dragleave', () => {
+        els.dropZone.style.borderColor = 'rgba(234,240,255,.28)';
+      });
+      els.dropZone.addEventListener('drop', handleDrop);
+
+      els.tplCards.forEach(card => {
+        card.addEventListener('click', () => setTemplate(card.dataset.template));
+        card.addEventListener('keydown', (e) => {
+          if(e.key === 'Enter' || e.key === ' '){
+            e.preventDefault();
+            setTemplate(card.dataset.template);
+          }
+        });
+      });
+
+      // Custom sheet upload + interactions
+      els.uploadSheetBtn.addEventListener('click', () => els.sheetFileInput.click());
+      els.sheetFileInput.addEventListener('change', (e) => handleCustomSheetFile(e.target.files?.[0]));
+      els.resetSheetBtn.addEventListener('click', resetCustomSheet);
+
+      els.outputCanvas.addEventListener('click', (e) => {
+        if(paperMode !== 'custom') return;
+        if(!customSheetCanvas) return;
+
+        const rect = els.outputCanvas.getBoundingClientRect();
+        const outX = (e.clientX - rect.left) * (OUTPUT_W / rect.width);
+        const outY = (e.clientY - rect.top) * (OUTPUT_H / rect.height);
+
+        if(!Number.isFinite(outX) || !Number.isFinite(outY)) return;
+
+        // Desk -> paper coordinate mapping
+        if(outX < PAPER_X || outX > PAPER_X + PAPER_W || outY < PAPER_Y || outY > PAPER_Y + PAPER_H){
+          return;
+        }
+        const x = (outX - PAPER_X) * (OUTPUT_W / PAPER_W);
+        const y = (outY - PAPER_Y) * (OUTPUT_H / PAPER_H);
+        customStart = { x: clamp(x, 0, OUTPUT_W), y: clamp(y, 0, OUTPUT_H) };
+        renderCustomSheetBackground();
+        showToast('Старт выбран', 'Теперь нажмите «Сгенерировать».');
+        setStatus('Старт выбран', 'Нажмите «Сгенерировать».');
+      });
+
+      els.generateBtn.addEventListener('click', render);
+      els.downloadPngBtn.addEventListener('click', downloadPng);
+      els.downloadPdfBtn.addEventListener('click', downloadPdf);
+
+      document.addEventListener('keydown', (e) => {
+        if((e.ctrlKey || e.metaKey) && e.key === 'Enter'){
+          e.preventDefault();
+          render();
+        }
+      });
+
+      initTemplatePreviews();
+      // First view: render a tiny placeholder note.
+      setStatus('Готово к запуску', 'Загрузите фото, введите текст и нажмите «Сгенерировать».');
+
+      // Handwriting controls
+      function hexToRgbArr(hex){
+        const h = (hex || '').replace('#','').trim();
+        if(h.length !== 6) return [47,124,255];
+        const r = parseInt(h.slice(0,2),16);
+        const g = parseInt(h.slice(2,4),16);
+        const b = parseInt(h.slice(4,6),16);
+        return [r,g,b];
+      }
+
+      function updateLetterSizeUI(val){
+        const v = Number(val);
+        // 0..100 -> 0.75..1.25
+        letterSizeScale = 0.75 + (v/100) * 0.5;
+        const label =
+          v < 25 ? 'Маленький' :
+          v < 55 ? 'Средний' :
+          v < 80 ? 'Большой' : 'Очень большой';
+        els.letterSizeVal.textContent = label;
+      }
+      updateLetterSizeUI(els.letterSizeRange.value);
+      els.letterSizeRange.addEventListener('input', (e) => updateLetterSizeUI(e.target.value));
+
+      function updateThicknessUI(val){
+        const v = Number(val);
+        // 0..100 -> 0.85..1.35
+        userThicknessFactor = 0.85 + (v/100) * 0.5;
+        const label =
+          v < 33 ? 'Тонко' :
+          v < 67 ? 'Норм' :
+          v < 85 ? 'Жирно' : 'Очень жирно';
+        els.lineThicknessVal.textContent = label;
+      }
+      updateThicknessUI(els.lineThicknessRange.value);
+      els.lineThicknessRange.addEventListener('input', (e) => updateThicknessUI(e.target.value));
+
+      const colorBtns = Array.from(document.querySelectorAll('.colorSwatch'));
+      function setPenColor(hex, label){
+        penColorRGB = hexToRgbArr(hex);
+        els.penColorLabel.textContent = label || 'Ваш цвет';
+        els.penColorPicker.value = hex;
+        colorBtns.forEach(b => {
+          const isActive = b.dataset.pen?.toLowerCase() === hex.toLowerCase();
+          b.classList.toggle('colorSwatchActive', isActive);
+        });
+      }
+      // Default active swatch
+      setPenColor('#2F7CFF', 'Синий');
+      els.penColorPicker.addEventListener('input', (e) => setPenColor(e.target.value, 'Ваш цвет'));
+      colorBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const hex = btn.dataset.pen;
+          const label =
+            hex.toLowerCase() === '#2f7cff' ? 'Синий' :
+            hex.toLowerCase() === '#0b0d12' ? 'Чёрный' :
+            hex.toLowerCase() === '#ff4d6d' ? 'Красный' :
+            hex.toLowerCase() === '#2fe7b5' ? 'Зелёный' : 'Ваш цвет';
+          setPenColor(hex, label);
+        });
+      });
+
+      // Desk style + shadow
+      const deskBtns = Array.from(document.querySelectorAll('.segRow#deskStyleRow .segBtn'));
+      deskBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          deskBtns.forEach(b => {
+            b.classList.remove('segBtnActive');
+            b.setAttribute('aria-checked', 'false');
+          });
+          btn.classList.add('segBtnActive');
+          btn.setAttribute('aria-checked', 'true');
+          deskStyle = btn.dataset.desk || 'pen';
+          if(paperMode === 'custom' && customSheetCanvas){
+            renderCustomSheetBackground();
+          }
+        });
+      });
+      const shadowBtns = Array.from(document.querySelectorAll('.segRow#shadowRow .segBtn'));
+      shadowBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          shadowBtns.forEach(b => {
+            b.classList.remove('segBtnActive');
+            b.setAttribute('aria-checked', 'false');
+          });
+          btn.classList.add('segBtnActive');
+          btn.setAttribute('aria-checked', 'true');
+          shadowLevel = btn.dataset.shadow || 'medium';
+          if(paperMode === 'custom' && customSheetCanvas){
+            renderCustomSheetBackground();
+          }
+        });
+      });
+
+      // Theme + drawer menu
+      const themeButtons = Array.from(document.querySelectorAll('.themeBtn'));
+
+      function setTheme(themeId){
+        document.documentElement.dataset.theme = themeId;
+        themeButtons.forEach(btn => {
+          const active = btn.dataset.theme === themeId;
+          btn.classList.toggle('themeBtnActive', active);
+          btn.setAttribute('aria-checked', active ? 'true' : 'false');
+        });
+        try{
+          localStorage.setItem('handwriting.theme', themeId);
+        }catch(_){}
+      }
+
+      const savedTheme = (() => {
+        try{
+          return localStorage.getItem('handwriting.theme') || 'midnight';
+        }catch(_){
+          return 'midnight';
+        }
+      })();
+      setTheme(savedTheme);
+
+      themeButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const next = btn.dataset.theme;
+          setTheme(next);
+          closeDrawer();
+        });
+      });
+
+      function openDrawer(){
+        els.sideDrawer.classList.add('open');
+        els.drawerOverlay.classList.add('open');
+        els.sideDrawer.setAttribute('aria-hidden', 'false');
+        els.menuBtn.setAttribute('aria-expanded', 'true');
+        document.body.classList.add('drawerOpen');
+      }
+      function closeDrawer(){
+        els.sideDrawer.classList.remove('open');
+        els.drawerOverlay.classList.remove('open');
+        els.sideDrawer.setAttribute('aria-hidden', 'true');
+        els.menuBtn.setAttribute('aria-expanded', 'false');
+        document.body.classList.remove('drawerOpen');
+      }
+
+      els.menuBtn?.addEventListener('click', () => {
+        const isOpen = els.sideDrawer.classList.contains('open');
+        if(isOpen) closeDrawer(); else openDrawer();
+      });
+      els.menuCloseBtn?.addEventListener('click', closeDrawer);
+      els.drawerOverlay?.addEventListener('click', closeDrawer);
+      document.addEventListener('keydown', (e) => {
+        if(e.key === 'Escape'){
+          const isOpen = els.sideDrawer.classList.contains('open');
+          if(isOpen) closeDrawer();
+        }
+      });
+    </script>
+  </body>
+</html>
+
